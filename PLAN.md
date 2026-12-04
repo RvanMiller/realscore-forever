@@ -64,7 +64,7 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 - Not handled yet: an off-hand item while wearing a 2H; items your class can't wear still get a score.
 
 ## Phase 5: Other players (built; sharing needs in-game testing)
-- `Systems/Inspect.lua`: `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time), then `ClearInspectPlayer`, skipped if the game's inspect window is open
+- `Systems/Inspect.lua`: `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time, busy until `DoneInspecting`). Steps aside for anyone else's inspect: a hook on `NotifyInspect` spots calls by the inspect window or other addons, cancels ours and pauses automatic inspects for 10 s. `ClearInspectPlayer` only if the latest inspect was ours and the window is closed, one frame later (the window opens in its own `INSPECT_READY` handler, which runs after ours; clearing first left it with empty gear slots)
 - Other players' talents come from the inspect trait config (`INSPECT_TRAIT_CONFIG_ID`, -1). Works in game (tested on a Protection Paladin).
 - `/realscore score target [1-3] [items]`; `/realscore score 1-3` scores your own gear as another tree
 - Session cache (`ns.scoreCache`), keyed by GUID, or by name if the GUID is secret. Players whose GUID and name are both secret can't be cached or shown in tooltips.

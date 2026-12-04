@@ -187,6 +187,10 @@ function ns:GetUnitScore(unit, treeOverride, callback)
                 ns:DoneInspecting()
                 return callback({ unit = unit, error = "the selected player changed before the inspect finished" })
             end
+            if not isPlayer and ns:InspectInterrupted() then
+                ns:DoneInspecting()
+                return callback({ unit = unit, error = "the game or another addon started an inspect while the gear was loading" })
+            end
             local spec = ns:GetUnitSpec(unit)
             if not isPlayer then ns:DoneInspecting() end
             if treeOverride then ns.SetSpecTree(spec, treeOverride) end

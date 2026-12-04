@@ -35,8 +35,10 @@ end
 
 local function CanAutoInspect(unit)
     if not ns.db.tooltipInspect then return false end
-    if InCombatLockdown() or ns:IsInspecting() then return false end
-    if InspectFrame and InspectFrame:IsShown() then return false end -- don't disturb the inspect window
+    if InCombatLockdown() then return false end
+    -- Not while our own inspect runs, the inspect window is open, or the game
+    -- or another addon inspected recently.
+    if not ns:CanInspectQuietly() then return false end
     if GetTime() - lastInspect < INSPECT_INTERVAL then return false end
     return not ns.IsFalse(ns.Call(CanInspect, unit))
 end
