@@ -12,16 +12,20 @@ local REFRESH_AFTER = 10 * 60   -- re-check players after this many seconds
 
 local lastInspect = 0
 
-local function AddLines(tooltip, realScore, specName, gearScore, shared)
-    if realScore then
+-- entry: { realScore, specName, gearScore, stars } (any may be nil)
+local function AddLines(tooltip, entry, shared)
+    if entry.realScore then
         local details = {}
-        if specName then details[#details + 1] = specName end
+        if entry.specName then details[#details + 1] = entry.specName end
         if shared then details[#details + 1] = L["shared"] end
         local label = "RealScore" .. (#details > 0 and (" (" .. table.concat(details, ", ") .. ")") or "")
-        tooltip:AddDoubleLine(label, realScore, 1, 0.82, 0, 1, 1, 1)
+        tooltip:AddDoubleLine(label, entry.realScore, 1, 0.82, 0, 1, 1, 1)
     end
-    if ns.db.showGearScore and gearScore then
-        tooltip:AddDoubleLine("GearScore", gearScore, 1, 0.82, 0, 1, 1, 1)
+    if ns.db.showGearRank and entry.stars then
+        tooltip:AddDoubleLine(L["Gear Rank"], ns.StarsText(entry.stars), 1, 0.82, 0, 1, 1, 1)
+    end
+    if ns.db.showGearScore and entry.gearScore then
+        tooltip:AddDoubleLine("GearScore", entry.gearScore, 1, 0.82, 0, 1, 1, 1)
     end
     tooltip:Show() -- resize to fit the new lines
 end
@@ -69,7 +73,12 @@ local function OnUnitTooltip(tooltip)
     if ns.IsPlayerUnit(unit) then
         local result = ns.playerResult
         if result then
-            AddLines(tooltip, result.score and result.score.total, result.spec and result.spec.name, result.gearScore)
+            AddLines(tooltip, {
+                realScore = result.score and result.score.total,
+                specName = result.spec and result.spec.name,
+                gearScore = result.gearScore,
+                stars = result.rank and result.rank.stars,
+            })
         end
         return
     end
@@ -79,9 +88,9 @@ local function OnUnitTooltip(tooltip)
     local entry = ns.scoreCache[key]
     local shared = not entry and ns.GetSharedScore(unit) or nil
     if entry then
-        AddLines(tooltip, entry.realScore, entry.specName, entry.gearScore)
+        AddLines(tooltip, entry)
     elseif shared then
-        AddLines(tooltip, shared.realScore, shared.specName, shared.gearScore, true)
+        AddLines(tooltip, shared, true)
     end
     local newest = entry or shared
     if (not newest or GetTime() - newest.time > REFRESH_AFTER) and CanAutoInspect(unit) then

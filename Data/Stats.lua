@@ -94,6 +94,9 @@ local STAT_NAMES = {
     ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "SP_SHADOW",
     ITEM_MOD_MANA_REGENERATION_SHORT = "MP5",
     ITEM_MOD_POWER_REGEN0_SHORT = "MP5",
+    -- "Improves your chance to hit with ranged attacks": counts for Hunters only.
+    ITEM_MOD_HIT_RANGED_RATING = "RANGED_HIT",
+    ITEM_MOD_HIT_RANGED_RATING_SHORT = "RANGED_HIT",
     ITEM_MOD_DEFENSE_SKILL_RATING = "DEF",
     ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "DEF",
     ITEM_MOD_DODGE_RATING = "DODGE",
@@ -119,6 +122,7 @@ local STAT_NAMES = {
 
 -- WoW Forever merged melee, ranged and spell hit (and crit) into one stat, and
 -- the exact key the client reports is not certain, so match these by pattern.
+-- The exception is hit for ranged attacks only (above, matched first).
 local STAT_PATTERNS = {
     { "_HIT_", "HIT" },
     { "_CRIT_", "CRIT" },
@@ -142,7 +146,7 @@ ns.SCORE_STAT_LABELS = {
     SP = "Spell damage", HEAL = "Healing",
     SP_ARCANE = "Arcane damage", SP_FIRE = "Fire damage", SP_FROST = "Frost damage",
     SP_HOLY = "Holy damage", SP_NATURE = "Nature damage", SP_SHADOW = "Shadow damage",
-    MP5 = "Mana per 5 sec", HIT = "Hit", CRIT = "Crit", HASTE = "Haste",
+    MP5 = "Mana per 5 sec", HIT = "Hit", RANGED_HIT = "Ranged hit", CRIT = "Crit", HASTE = "Haste",
     EXPERTISE = "Expertise", DEF = "Defense", DODGE = "Dodge", PARRY = "Parry",
     BLOCK = "Block", BLOCK_VALUE = "Block value", HEALTH = "Health", MANA = "Mana",
     MH_DPS = "Main-hand DPS", OH_DPS = "Off-hand DPS", RANGED_DPS = "Ranged DPS", RESIST = "Resistances",
@@ -160,7 +164,7 @@ local GAME_LABEL_KEYS = {
 }
 
 -- Stats reported in tenths of a percent.
-local PERCENT_STATS = { HIT = true, CRIT = true, HASTE = true, DODGE = true, PARRY = true, BLOCK = true }
+local PERCENT_STATS = { HIT = true, RANGED_HIT = true, CRIT = true, HASTE = true, DODGE = true, PARRY = true, BLOCK = true }
 
 -- Display label for a RealScore stat name: the game's translated label where
 -- it has one, else ours (English unless translated in Localization.lua).

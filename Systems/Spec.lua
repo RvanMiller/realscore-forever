@@ -22,12 +22,9 @@ end
 -- Config ID that holds the talents of the player being inspected.
 local INSPECT_CONFIG_ID = (Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID) or -1
 
--- Returns a unit's talent trees in display order:
---   { { name = "Elemental", points = 31 }, ... }, or nil if unreadable.
--- For anyone but the player, the unit must have been inspected (ns:InspectUnit).
-function ns:GetTalentTrees(unit)
-    local T = C_Traits
-    if type(T) ~= "table" then return nil end
+-- The talent config and tree of a unit, or nil if unreadable.
+local function TalentConfig(unit)
+    if type(C_Traits) ~= "table" then return nil end
     local configID
     if ns.IsPlayerUnit(unit) then
         configID = ActiveConfigID()
@@ -35,10 +32,38 @@ function ns:GetTalentTrees(unit)
         configID = INSPECT_CONFIG_ID
     end
     if not configID then return nil end
-
-    local config = ns.Call(T.GetConfigInfo, configID)
+    local config = ns.Call(C_Traits.GetConfigInfo, configID)
     local treeID = type(config) == "table" and type(config.treeIDs) == "table" and ns.Num(config.treeIDs[1])
     if not treeID then return nil end
+    return configID, treeID
+end
+
+-- Calls fn(nodeInfo, rank, configID) for each talent with points spent.
+-- Returns false if the talents can't be read. For anyone but the player, the
+-- unit must have been inspected (ns:InspectUnit).
+function ns:ForEachTalent(unit, fn)
+    local configID, treeID = TalentConfig(unit)
+    if not configID then return false end
+    local nodeIDs = ns.Call(C_Traits.GetTreeNodes, treeID)
+    if type(nodeIDs) ~= "table" then return false end
+    for _, nodeID in ipairs(nodeIDs) do
+        local info = ns.Call(C_Traits.GetNodeInfo, configID, nodeID)
+        if type(info) == "table" and info.isVisible ~= false then
+            local rank = ns.Num(info.ranksPurchased) or 0
+            if rank <= 0 then rank = ns.Num(info.activeRank) or 0 end
+            if rank > 0 then fn(info, rank, configID) end
+        end
+    end
+    return true
+end
+
+-- Returns a unit's talent trees in display order:
+--   { { name = "Elemental", points = 31 }, ... }, or nil if unreadable.
+-- For anyone but the player, the unit must have been inspected (ns:InspectUnit).
+function ns:GetTalentTrees(unit)
+    local T = C_Traits
+    local configID, treeID = TalentConfig(unit)
+    if not configID then return nil end
 
     -- The tree's groups are the classic talent trees.
     local displays = ns.Call(T.GetGroupDisplayInfoByTreeID, treeID)
@@ -56,25 +81,17 @@ function ns:GetTalentTrees(unit)
     table.sort(trees, function(a, b) return a.order < b.order end)
     for _, tree in ipairs(trees) do byGroup[tree.groupID] = tree end
 
-    -- Add each talent node's spent ranks to its group.
-    local nodeIDs = ns.Call(T.GetTreeNodes, treeID)
-    if type(nodeIDs) ~= "table" then return nil end
-    for _, nodeID in ipairs(nodeIDs) do
-        local info = ns.Call(T.GetNodeInfo, configID, nodeID)
-        if type(info) == "table" and info.isVisible ~= false and type(info.groupIDs) == "table" then
-            local rank = ns.Num(info.ranksPurchased) or 0
-            if rank <= 0 then rank = ns.Num(info.activeRank) or 0 end
-            if rank > 0 then
-                for _, groupID in ipairs(info.groupIDs) do
-                    local tree = byGroup[groupID]
-                    if tree then
-                        tree.points = tree.points + rank
-                        break
-                    end
-                end
+    -- Add each talent's spent ranks to its group.
+    local readable = self:ForEachTalent(unit, function(info, rank)
+        for _, groupID in ipairs(type(info.groupIDs) == "table" and info.groupIDs or {}) do
+            local tree = byGroup[groupID]
+            if tree then
+                tree.points = tree.points + rank
+                break
             end
         end
-    end
+    end)
+    if not readable then return nil end
     return trees
 end
 

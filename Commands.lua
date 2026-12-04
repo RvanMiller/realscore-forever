@@ -75,6 +75,86 @@ end
 
 local UNIT_WORDS = { target = "target", t = "target", mouseover = "mouseover", focus = "focus" }
 
+-- Reads "[target|mouseover|focus] [1-3] [items]". Returns unit, tree,
+-- showItems, or nil if a word isn't understood. "items" only if allowItems.
+local function ParseUnitArgs(args, allowItems)
+    local unit, tree, showItems = "player", nil, false
+    for word in args:lower():gmatch("%S+") do
+        local number = tonumber(word)
+        if UNIT_WORDS[word] then
+            unit = UNIT_WORDS[word]
+        elseif allowItems and word == "items" then
+            showItems = true
+        elseif number and number >= 1 and number <= 3 and number % 1 == 0 then
+            tree = number
+        else
+            return nil
+        end
+    end
+    return unit, tree, showItems
+end
+
+local FormatNumber = ns.FormatNumber
+
+-- "base 300 + gear 120 + talents 10; the game says 430" for a milestone entry.
+local function PartsText(entry)
+    local parts = entry.parts
+    local percent = entry.milestone.suffix == "%" and "%" or ""
+    local terms = {}
+    if parts.base > 0 then terms[#terms + 1] = "base " .. FormatNumber(parts.base) end
+    terms[#terms + 1] = "gear " .. FormatNumber(parts.gear) .. percent
+    if parts.talents then terms[#terms + 1] = "talents " .. FormatNumber(parts.talents) .. percent end
+    local text = table.concat(terms, " + ")
+    if parts.game then
+        text = text .. "; the game says " .. FormatNumber(parts.game) .. percent .. " (counts enchants and buffs too)"
+    end
+    return text
+end
+
+-- The talents that add to milestone stats, from ns:GetTalentBonuses.
+local function PrintTalentBonuses(talents)
+    if not talents then
+        print("  |cffff8000Talents couldn't be read: amounts are gear only.|r")
+        return
+    end
+    for _, talent in ipairs(talents.talents) do
+        local gives = {}
+        if talent.HIT then gives[#gives + 1] = FormatNumber(talent.HIT) .. "% hit" end
+        if talent.DEF then gives[#gives + 1] = FormatNumber(talent.DEF) .. " defense" end
+        print("  |cff999999Talent " .. talent.name .. " (rank " .. talent.rank .. "): "
+            .. table.concat(gives, ", ") .. "|r")
+    end
+    if #talents.talents == 0 then print("  |cff999999No talents found that add hit or defense.|r") end
+    if talents.unloaded > 0 then
+        print("  |cffff8000" .. talents.unloaded .. " talent descriptions weren't loaded yet; try again.|r")
+    end
+end
+
+-- Gear Rank lines for a ns:GetUnitScore result. detailed: also how each
+-- amount is made up and which talents count.
+local function PrintRank(who, result, detailed)
+    local rank = result.rank
+    if not rank then
+        if result.spec.tree then
+            ns:Print(who .. ": Gear Rank - no milestones for this spec yet.")
+        end
+        return
+    end
+    ns:Print(who .. ": Gear Rank " .. ns.StarsText(rank.stars, 12) .. " " .. rank.stars .. "/" .. rank.max
+        .. " (" .. (ns.ROLE_LABELS[rank.role] or rank.role) .. " milestones)")
+    for _, entry in ipairs(rank.milestones) do
+        local line = "  " .. (entry.done and "|cff00ff00" or "|cff999999") .. entry.milestone.label .. ": "
+            .. ns.MilestoneProgress(entry) .. (entry.done and " - reached" or "") .. "|r"
+        if entry.target ~= entry.default then
+            line = line .. " |cff999999(your target; default " .. FormatNumber(entry.default)
+                .. entry.milestone.suffix .. ")|r"
+        end
+        print(line)
+        if detailed then print("      |cff999999" .. PartsText(entry) .. "|r") end
+    end
+    if detailed then PrintTalentBonuses(result.talents) end
+end
+
 local function PrintScoreUsage()
     ns:Print("Usage: /realscore score [target] [1-3] [items]")
     print("  /realscore score - your score")
@@ -86,19 +166,8 @@ end
 
 -- /realscore score [target|mouseover|focus] [1-3]: a RealScore and what it is made of.
 local function CmdScore(args)
-    local unit, tree, showItems = "player", nil, false
-    for word in args:lower():gmatch("%S+") do
-        local number = tonumber(word)
-        if UNIT_WORDS[word] then
-            unit = UNIT_WORDS[word]
-        elseif word == "items" then
-            showItems = true
-        elseif number and number >= 1 and number <= 3 and number % 1 == 0 then
-            tree = number
-        else
-            return PrintScoreUsage()
-        end
-    end
+    local unit, tree, showItems = ParseUnitArgs(args, true)
+    if not unit then return PrintScoreUsage() end
 
     local who = UnitLabel(unit)
     if unit ~= "player" then ns:Print("Inspecting " .. who .. "...") end
@@ -137,6 +206,7 @@ local function CmdScore(args)
 
         ns:Print(who .. ": RealScore |cffffd100" .. score.total .. "|r (" .. specName .. ", "
             .. #scan.items .. " items)")
+        PrintRank(who, result)
         PrintGearScore()
         if showItems then
             for _, item in ipairs(scan.items) do
@@ -176,6 +246,87 @@ local function CmdScore(args)
     end)
 end
 
+-- /realscore rank [target|mouseover|focus] [1-3]: Gear Rank and its milestones.
+local function CmdRank(args)
+    local unit, tree = ParseUnitArgs(args, false)
+    if not unit then
+        ns:Print("Usage: /realscore rank [target] [1-3]")
+        return
+    end
+    local who = UnitLabel(unit)
+    if unit ~= "player" then ns:Print("Inspecting " .. who .. "...") end
+
+    ns:GetUnitScore(unit, tree, function(result)
+        if result.error then
+            ns:Print("|cffff8000" .. who .. ": " .. result.error .. "|r")
+            return
+        end
+        if not result.spec.tree then
+            ns:Print(who .. ": no spec (no talent points spent, or two trees tied). Add a tree number, e.g. /realscore rank "
+                .. (unit ~= "player" and (unit .. " ") or "") .. "1")
+            return
+        end
+        if result.scan.pending > 0 then
+            ns:Print("|cffff8000" .. result.scan.pending .. " items not loaded yet; try again.|r")
+        end
+        PrintRank(who, result, true)
+    end)
+end
+
+-- /realscore diag: raw hit numbers from the game and every talent that
+-- mentions hit or defense, for checking how Gear Rank adds them up.
+local function CmdDiag()
+    local function Raw(fn, ...)
+        if type(fn) ~= "function" then return "missing" end
+        local ok, value = pcall(fn, ...)
+        if not ok then return "error" end
+        if ns.IsSecret(value) then return "secret" end
+        return tostring(value)
+    end
+    ns:Print("Diagnostics (hit and defense):")
+    print("  GetHitModifier: " .. Raw(GetHitModifier) .. ", GetSpellHitModifier: " .. Raw(GetSpellHitModifier))
+    if GetCombatRatingBonus then
+        print("  GetCombatRatingBonus melee/ranged/spell hit: " .. Raw(GetCombatRatingBonus, CR_HIT_MELEE or 6)
+            .. " / " .. Raw(GetCombatRatingBonus, CR_HIT_RANGED or 7) .. " / " .. Raw(GetCombatRatingBonus, CR_HIT_SPELL or 8))
+    end
+    local base, bonus = ns.Call(UnitDefense, "player")
+    print("  UnitDefense: " .. tostring(ns.Num(base)) .. " + " .. tostring(ns.Num(bonus)))
+    print("  GetTraitDescription: " .. (C_Traits and C_Traits.GetTraitDescription and "exists" or "missing")
+        .. ", C_Spell.GetSpellDescription: " .. (C_Spell and C_Spell.GetSpellDescription and "exists" or "missing"))
+
+    ns:ScanGearWhenReady("player", function(scan)
+        local totals = ns.GearStatTotals(scan)
+        print("  Gear: hit " .. tostring(totals.HIT or 0) .. ", ranged-only hit " .. tostring(totals.RANGED_HIT or 0)
+            .. " (tenths of %), defense " .. tostring(totals.DEF or 0))
+
+        local talents = ns:TalentDiagnostics("player")
+        if not talents then
+            print("  |cffff8000Talents couldn't be read.|r")
+            return
+        end
+        local noText, shown = 0, 0
+        for _, d in ipairs(talents) do
+            local text = d.traitText or d.spellText
+            if not text then
+                noText = noText + 1
+            else
+                local lower = text:lower()
+                if lower:find("hit", 1, true) or lower:find("defense", 1, true) or lower:find("resist your", 1, true)
+                    or next(d.bonus or {}) then
+                    shown = shown + 1
+                    local read = {}
+                    for stat, value in pairs(d.bonus or {}) do read[#read + 1] = stat .. " " .. tostring(value) end
+                    print("  |cffffd100" .. tostring(d.name) .. "|r (rank " .. d.rank .. ", spell "
+                        .. tostring(d.spellID) .. ", " .. (d.traitText and "talent text" or "spell text") .. "): " .. text)
+                    print("      read as: " .. (#read > 0 and table.concat(read, ", ") or "nothing"))
+                end
+            end
+        end
+        print("  " .. #talents .. " talents learned, " .. shown .. " mention hit/defense, "
+            .. noText .. " without a description")
+    end)
+end
+
 -- /realscore item <shift-click an item>: raw GetItemStats keys, for checking
 -- which stats the client reports compared with the item's tooltip.
 local function CmdItem(args)
@@ -212,8 +363,9 @@ local TOGGLES = {
     inspect = { key = "tooltipInspect", label = "Inspecting players on mouseover" },
     items = { key = "showItemTooltip", label = "Scores in item tooltips" },
     share = { key = "shareScores", label = "Sharing scores with other RealScore users" },
+    rank = { key = "showGearRank", label = "Gear Rank stars" },
 }
-local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share" }
+local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share", "rank" }
 
 local function CmdToggle(args)
     local toggle = TOGGLES[args:lower()]
@@ -252,7 +404,7 @@ local function WeightTarget(args)
         rest = args
     end
     if not tree then
-        return nil, nil, "No spec detected. Add a tree number, e.g. /realscore weights 1"
+        return nil, nil, "No spec detected. Add a tree number (1-3) after the command."
     end
     if not (ns.Weights[class] and ns.Weights[class][tree]) then
         return nil, nil, "No weights for " .. tostring(class) .. " tree " .. tree .. "."
@@ -328,6 +480,73 @@ local function CmdWeight(args)
     ns:Print(stat .. " for " .. TreeLabel(class, tree) .. " set to " .. tostring(number) .. ".")
 end
 
+-- ------------------------------------------------------------
+-- Gear Rank targets: /realscore cap [1-3] <name> <value|reset>
+-- ------------------------------------------------------------
+
+local MILESTONE_BY_KEY = {}
+for _, milestone in ipairs(ns.MILESTONES) do MILESTONE_BY_KEY[milestone.key] = milestone end
+
+local function TargetText(milestone, value)
+    return ns.FormatNumber(value) .. milestone.suffix
+end
+
+local function CmdCap(args)
+    local class, tree, rest = WeightTarget(args)
+    if not class then return ns:Print(rest) end
+    local spec = { class = class, tree = tree }
+    local label = TreeLabel(class, tree)
+    local name, value = rest:match("^(%S+)%s*(%S*)$")
+    name = name and name:lower()
+
+    if name == "reset" then
+        local overrides = ns.GetMilestoneOverrides(class, tree)
+        if overrides then wipe(overrides) end
+        ns.MilestonesChanged()
+        return ns:Print("All Gear Rank targets for " .. label .. " are back to the defaults.")
+    end
+
+    local milestone = name and MILESTONE_BY_KEY[name]
+    if not milestone or value == "" then
+        ns:Print("Usage: /realscore cap [1-3] <name> <value|reset>, or /realscore cap [1-3] reset")
+        local list = ns.SpecMilestones(spec)
+        if #list == 0 then
+            print("  " .. label .. " has no Gear Rank milestones yet.")
+        end
+        for _, entry in ipairs(list) do
+            local line = "  " .. entry.milestone.key .. " - " .. entry.milestone.label .. ": "
+            if entry.target ~= entry.default then
+                line = line .. "|cff00ff00" .. TargetText(entry.milestone, entry.target) .. "|r |cff999999(default "
+                    .. TargetText(entry.milestone, entry.default) .. ")|r"
+            else
+                line = line .. TargetText(entry.milestone, entry.target)
+            end
+            print(line)
+        end
+        print("  Targets are totals like the character sheet's (gear + talents), e.g. /realscore cap hit 8")
+        return
+    end
+
+    local default = milestone.targets[ns.SpecRole(spec) or ""]
+    if not default then
+        return ns:Print(milestone.label .. " isn't a milestone for " .. label .. ".")
+    end
+    if value:lower() == "reset" then
+        local overrides = ns.GetMilestoneOverrides(class, tree)
+        if overrides then overrides[milestone.id] = nil end
+        ns.MilestonesChanged()
+        return ns:Print(milestone.label .. " for " .. label .. " is back to the default ("
+            .. TargetText(milestone, default) .. ").")
+    end
+    local number = tonumber(value)
+    if not number or number < 0 or number > 1000 then
+        return ns:Print("The target must be a number from 0 to 1000.")
+    end
+    ns.GetMilestoneOverrides(class, tree, true)[milestone.id] = number
+    ns.MilestonesChanged()
+    ns:Print(milestone.label .. " for " .. label .. " set to " .. TargetText(milestone, number) .. ".")
+end
+
 local function CmdOptions()
     ns.OpenOptions()
 end
@@ -344,6 +563,9 @@ local commands = {
     toggle = CmdToggle,
     weights = CmdWeights,
     weight = CmdWeight,
+    rank = CmdRank,
+    cap = CmdCap,
+    diag = CmdDiag,
     options = CmdOptions,
     debug = CmdDebug,
     version = CmdVersion,
@@ -358,9 +580,11 @@ local function PrintHelp()
     print("  /realscore stats items - same, with each item's stats")
     print("  /realscore item <item link> - raw stats the game reports for an item")
     print("  /realscore gs - toggle the traditional Gear Score")
-    print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items, share)")
+    print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items, share, rank)")
     print("  /realscore weights [1-3] - stat weights for your spec (or a tree)")
     print("  /realscore weight [1-3] <STAT> <value|reset> - set your own weight")
+    print("  /realscore rank [target] [1-3] - Gear Rank stars and milestones (hit cap, ...)")
+    print("  /realscore cap [1-3] <hit|defense> <value|reset> - change a Gear Rank target")
     print("  /realscore options - open the settings page")
     print("  /realscore debug - toggle debug output")
     print("  /realscore version - show the addon version")

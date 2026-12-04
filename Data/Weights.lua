@@ -84,17 +84,17 @@ ns.Weights = {
         -- 1 Beast Mastery
         {
             AGI = 1.0, AP = 0.45, RAP = 0.45, STR = 0.05, STA = 0.15, INT = 0.25, SPI = 0.05, MP5 = 0.6,
-            HIT = 1.4, CRIT = 1.1, HASTE = 1.0, RANGED_DPS = 3.0, MH_DPS = 0.4, OH_DPS = 0.2,
+            HIT = 1.4, RANGED_HIT = 1.4, CRIT = 1.1, HASTE = 1.0, RANGED_DPS = 3.0, MH_DPS = 0.4, OH_DPS = 0.2,
         },
         -- 2 Marksmanship
         {
             AGI = 1.0, AP = 0.45, RAP = 0.45, STR = 0.05, STA = 0.1, INT = 0.25, SPI = 0.05, MP5 = 0.6,
-            HIT = 1.4, CRIT = 1.2, HASTE = 1.0, RANGED_DPS = 3.5, MH_DPS = 0.4, OH_DPS = 0.2,
+            HIT = 1.4, RANGED_HIT = 1.4, CRIT = 1.2, HASTE = 1.0, RANGED_DPS = 3.5, MH_DPS = 0.4, OH_DPS = 0.2,
         },
         -- 3 Survival
         {
             AGI = 1.0, AP = 0.4, RAP = 0.4, STR = 0.1, STA = 0.15, INT = 0.2, SPI = 0.05, MP5 = 0.5,
-            HIT = 1.4, CRIT = 1.2, HASTE = 1.0, RANGED_DPS = 3.0, MH_DPS = 0.6, OH_DPS = 0.3,
+            HIT = 1.4, RANGED_HIT = 1.4, CRIT = 1.2, HASTE = 1.0, RANGED_DPS = 3.0, MH_DPS = 0.6, OH_DPS = 0.3,
         },
     },
     MAGE = {

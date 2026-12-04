@@ -9,10 +9,13 @@ Core.lua
 Localization.lua
 Data\Stats.lua
 Data\Weights.lua
+Data\Ranks.lua
 Systems\Spec.lua
+Systems\Talents.lua
 Systems\Gear.lua
 Systems\Inspect.lua
 Systems\Score.lua
+Systems\Rank.lua
 Systems\GearScore.lua
 Systems\Player.lua
 Systems\Share.lua

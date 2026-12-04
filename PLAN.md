@@ -87,3 +87,40 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
   - Stat names use the game's own translated strings where they exist; talent tree names come from the game for inspected and own talents
   - Chat command output stays English
   - No translations added yet: add a block per locale in `Localization.lua`
+
+## Phase 7: Gear Rank (in progress: first milestones built, need in-game testing)
+A rank from 0 to 5 stars: one star for each important gear milestone reached. It answers "is this gear set up right?", which RealScore's weighted sum can't, because some stats stop helping past a cap.
+- Data: `Data/Ranks.lua`
+  - `ns.SPEC_ROLES[CLASS][tree]`: melee, ranged, caster, tank or healer (Feral counts as melee for now)
+  - `ns.MILESTONES`: each with a stat, a scale and a default target per role. Roles without a target don't have that milestone.
+- Logic: `Systems/Rank.lua`
+  - `ns.GearRank(spec, scan)` sums the gear's stats and counts reached milestones
+  - Targets are the role defaults, with your own values from `RealScoreDB.milestoneTargets[CLASS][tree][id]` on top
+- Amounts are totals, like the character sheet's (the caps are totals):
+  - yourself: the game's own numbers (`GetHitModifier`, `GetSpellHitModifier`, `UnitDefense`), which include talents, enchants and buffs. They're ignored if they come out below what the gear alone gives.
+  - other players: base + gear + talents. Enchants and buffs can't be seen.
+  - Talents: `Systems/Talents.lua` reads each learned talent's description ("chance to hit … by 1%", "resist your … spells", "Defense skill by 2"). It uses `C_Traits.GetTraitDescription(entry, rank)`, falling back to the spell description × rank. English only for now.
+  - First test: an Enhancement Shaman with 6.6% hit from gear plus 2 ranks of Tidal Focus (Restoration, 1% per rank) shows 8.6% on the sheet.
+  - Hit is normalized in Forever: there is no separate spell hit. Gear and talent hit count for melee, ranged and spells alike, even when a talent's text names only spells. So talents give one HIT bonus, compared with the 8% or 17% cap by role.
+  - The exception is gear with hit "for ranged attacks only". Its stat key (assumed `ITEM_MOD_HIT_RANGED_RATING(_SHORT)`, unconfirmed) becomes `RANGED_HIT`. Only Hunters count it: in their weights and toward their hit cap (milestone `roleStats`). If an item reports both, only the extra over normal hit is kept, so nothing is counted twice.
+- Shown:
+  - stars on the character sheet, with each milestone's progress on hover
+  - stars in player tooltips
+  - in `/realscore score`, and in `/realscore rank [target] [1-3]`, which for yourself also prints the game's own hit and defense for checking targets
+  - shared with other RealScore users as a 6th message field (older messages without it are still read)
+- `/realscore cap [1-3] <hit|defense> <value|reset>` changes a target per spec; `/realscore toggle rank` and a settings checkbox turn it off.
+
+Milestones so far (2 of the eventual 5 per role):
+
+| Milestone | Roles | Default target (total) | Status |
+|---|---|---|---|
+| Hit cap | melee, ranged, tank | 8% melee hit | confirmed (Forever cap) |
+| Hit cap | caster | 17% spell hit | confirmed (Forever cap) |
+| Crit immunity | tank | 440 defense (Classic: 300 base at 60 + 140, vs level 63) | unconfirmed; is DEF on items defense skill? |
+
+Ideas for the next milestones (to be decided):
+- Casters: spell damage thresholds after hit cap
+- Healers: healing power and MP5 thresholds
+- Melee/tanks: Expertise cap once its unit is known
+- Tanks: an effective health threshold (stamina/armor)
+- Possibly: RealScore counting hit past the cap as worth little or nothing

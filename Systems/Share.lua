@@ -4,7 +4,8 @@
 --
 -- Each copy sends its own score to its group and guild: at login, when its
 -- score changes, and when the group grows (so newcomers hear everyone).
--- Message: "1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>"
+-- Message: "1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<Gear Rank stars or ->"
+-- (the stars field was added later; messages without it are still read)
 --
 -- Shared scores are what the other player's addon reports, so they can't be
 -- verified: tooltips label them "shared", and a score from an inspect always
@@ -16,7 +17,7 @@ local PROTOCOL = "1"
 local SEND_THROTTLE = 15 -- seconds between messages on one channel
 local MAX_SCORE = 99999
 
--- Received scores this session: [name key] = { realScore, gearScore, class, tree, specName, time }
+-- Received scores this session: [name key] = { realScore, gearScore, stars, class, tree, specName, time }
 ns.sharedScores = {}
 
 local lastSent = {}      -- [channel] = GetTime()
@@ -31,7 +32,8 @@ local function OwnMessage()
     local result = ns.playerResult
     if not (result and result.spec and result.spec.class) then return nil end
     local realScore = result.score and tostring(result.score.total) or "-"
-    return table.concat({ PROTOCOL, result.spec.class, result.spec.tree or 0, realScore, result.gearScore }, ":")
+    local stars = result.rank and tostring(result.rank.stars) or "-"
+    return table.concat({ PROTOCOL, result.spec.class, result.spec.tree or 0, realScore, result.gearScore, stars }, ":")
 end
 
 local function SendNow(channel)
@@ -72,13 +74,16 @@ end
 -- Parses a message strictly; anything malformed is ignored.
 local function Parse(text)
     if type(text) ~= "string" or #text > 64 then return nil end
-    local protocol, class, tree, realScore, gearScore = text:match("^(%d+):(%u+):(%d):([%d%-]+):(%d+)$")
+    local protocol, class, tree, realScore, gearScore, stars =
+        text:match("^(%d+):(%u+):(%d):([%d%-]+):(%d+):?([%d%-]*)$")
     if protocol ~= PROTOCOL or not ns.TREE_NAMES[class] then return nil end
     tree = tonumber(tree)
     gearScore = tonumber(gearScore)
     realScore = realScore ~= "-" and tonumber(realScore) or nil
+    stars = tonumber(stars) -- nil for "-" or a message without the field
     if tree > 3 or gearScore > MAX_SCORE or (realScore and realScore > MAX_SCORE) then return nil end
-    return class, tree, realScore, gearScore
+    if stars and stars > ns.RANK_MAX_STARS then return nil end
+    return class, tree, realScore, gearScore, stars
 end
 
 local function OnAddonMessage(prefix, text, _, sender)
@@ -87,17 +92,18 @@ local function OnAddonMessage(prefix, text, _, sender)
     local key = Ambiguate and Ambiguate(sender, "none") or sender
     if key == ns.UnitNameKey("player") then return end -- our own message
 
-    local class, tree, realScore, gearScore = Parse(text)
+    local class, tree, realScore, gearScore, stars = Parse(text)
     if not class then return end
     local specName
     if tree > 0 then
         specName = ns.L[ns.TREE_NAMES[class][tree]]
     end
     ns.sharedScores[key] = {
-        realScore = realScore, gearScore = gearScore, class = class, tree = tree,
+        realScore = realScore, gearScore = gearScore, stars = stars, class = class, tree = tree,
         specName = specName, time = GetTime(),
     }
-    ns:Debug("Shared score from " .. key .. ": " .. tostring(realScore) .. " / " .. gearScore)
+    ns:Debug("Shared score from " .. key .. ": " .. tostring(realScore) .. " / " .. gearScore
+        .. " / " .. tostring(stars) .. " stars")
 end
 
 -- Shared score for a unit, or nil.

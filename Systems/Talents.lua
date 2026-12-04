@@ -1,0 +1,150 @@
+-- RealScore: what a unit's talents add to the stats Gear Rank milestones use
+-- (hit and defense).
+--
+-- Read from each learned talent's description, so it works for every class
+-- without a list of talent IDs:
+--   "...chance to hit with melee attacks and spells by 1%"     -> hit
+--   "...hit chance by 3%"                                      -> hit
+--   "...chance for enemies to resist your Shadow spells by 2%" -> hit
+--   "Increases your Defense skill by 2"                        -> defense
+-- WoW Forever normalized hit chance: melee, ranged and spell hit are one
+-- stat, so a talent's hit counts for every attack, whatever its text names
+-- (confirmed: a Restoration Shaman talent described for spells counts for
+-- melee hit on the character sheet).
+-- English descriptions only for now: in other languages talents add nothing
+-- (gear still counts, and your own rank uses the game's numbers anyway).
+local _, ns = ...
+
+local STATS = { "HIT", "DEF" }
+local MAX_PER_TALENT = { HIT = 20, DEF = 50 } -- ignore misreadings
+
+-- [entryID .. ":" .. rank] = bonus table, or false for "adds nothing".
+-- Descriptions never change, so this is kept for the session.
+local parsed = {}
+
+local function Readable(text)
+    return type(text) == "string" and not ns.IsSecret(text) and text ~= "" and text or nil
+end
+
+local function EntryOf(info)
+    local entryID = type(info.activeEntry) == "table" and ns.Num(info.activeEntry.entryID)
+    if entryID then return entryID end
+    return type(info.entryIDs) == "table" and ns.Num(info.entryIDs[1]) or nil
+end
+
+-- Spell ID and name of a talent entry.
+local function SpellOf(configID, entryID)
+    local entry = ns.Call(C_Traits.GetEntryInfo, configID, entryID)
+    local definitionID = type(entry) == "table" and ns.Num(entry.definitionID)
+    if not definitionID then return nil end
+    local definition = ns.Call(C_Traits.GetDefinitionInfo, definitionID)
+    if type(definition) ~= "table" then return nil end
+    local spellID = ns.Num(definition.spellID) or ns.Num(definition.overriddenSpellID)
+    local name = Readable(definition.overrideName)
+    if not name and spellID then
+        name = Readable(ns.Call(C_Spell and C_Spell.GetSpellName, spellID))
+            or Readable((ns.Call(GetSpellInfo, spellID)))
+    end
+    return spellID, name
+end
+
+-- A talent's description at a rank. Returns text, and whether the text is
+-- already for that rank (else it is for one rank, and values are multiplied).
+-- nil if the description isn't loaded yet (it is requested for next time).
+local function Description(entryID, rank, spellID)
+    local text = Readable(ns.Call(C_Traits.GetTraitDescription, entryID, rank))
+    if text then return text, true end
+    if not spellID then return nil end
+    text = Readable(ns.Call(C_Spell and C_Spell.GetSpellDescription, spellID))
+        or Readable(ns.Call(GetSpellDescription, spellID))
+    if text then return text, false end
+    ns.Call(C_Spell and C_Spell.RequestLoadSpellData, spellID)
+    return nil
+end
+
+-- Bonuses one description gives: { HIT = n, DEF = n } (only those found).
+local function ParseDescription(text)
+    local bonus = {}
+    local function Add(stat, value)
+        if value then bonus[stat] = (bonus[stat] or 0) + value end
+    end
+    -- Sentence by sentence (a period followed by a space; "1.5%" stays whole).
+    for sentence in (text:lower() .. ". "):gmatch("(.-)[%.\n]%s") do
+        local percent = tonumber(sentence:match("(%d+%.?%d*)%%"))
+        if (sentence:find("chance to hit", 1, true) or sentence:find("hit chance", 1, true))
+            and not sentence:find("critical", 1, true) and not sentence:find("hit you", 1, true) then
+            Add("HIT", percent)
+        elseif sentence:find("resist your", 1, true) and sentence:find("spell", 1, true) then
+            Add("HIT", percent)
+        end
+        Add("DEF", tonumber(sentence:match("defense skill by (%d+)") or sentence:match("defense by (%d+)")))
+    end
+    return bonus
+end
+
+-- The bonuses of one learned talent (cached), false if none, or nil if its
+-- description isn't loaded yet.
+local function TalentBonus(info, rank, configID)
+    local entryID = EntryOf(info)
+    if not entryID then return false end
+    local key = entryID .. ":" .. rank
+    if parsed[key] ~= nil then return parsed[key] end
+
+    local spellID, name = SpellOf(configID, entryID)
+    local text, forRank = Description(entryID, rank, spellID)
+    if not text then return nil end
+    local bonus = ParseDescription(text)
+    if next(bonus) then
+        for _, stat in ipairs(STATS) do
+            if bonus[stat] then
+                bonus[stat] = math.min(bonus[stat] * (forRank and 1 or rank), MAX_PER_TALENT[stat])
+            end
+        end
+        bonus.name, bonus.rank = name or ("talent " .. entryID), rank
+    else
+        bonus = false
+    end
+    parsed[key] = bonus
+    return bonus
+end
+
+-- For /realscore diag: every learned talent with its raw descriptions and
+-- what was read from them, or nil if the talents can't be read:
+--   { { name, rank, entryID, spellID, traitText, spellText, bonus }, ... }
+function ns:TalentDiagnostics(unit)
+    local list = {}
+    local readable = ns:ForEachTalent(unit, function(info, rank, configID)
+        local d = { rank = rank, entryID = EntryOf(info) }
+        if d.entryID then
+            d.spellID, d.name = SpellOf(configID, d.entryID)
+            d.traitText = Readable(ns.Call(C_Traits.GetTraitDescription, d.entryID, rank))
+            if d.spellID then
+                d.spellText = Readable(ns.Call(C_Spell and C_Spell.GetSpellDescription, d.spellID))
+                    or Readable(ns.Call(GetSpellDescription, d.spellID))
+            end
+            local text = d.traitText or d.spellText
+            d.bonus = text and ParseDescription(text) or nil
+        end
+        list[#list + 1] = d
+    end)
+    return readable and list or nil
+end
+
+-- What a unit's talents add, or nil if its talents can't be read:
+--   { HIT, DEF,                           totals
+--     talents = { { name, rank, HIT?, DEF? }, ... },
+--     unloaded = n }                      descriptions not loaded yet
+-- For anyone but the player, call while the inspect data is still there.
+function ns:GetTalentBonuses(unit)
+    local result = { HIT = 0, DEF = 0, talents = {}, unloaded = 0 }
+    local readable = ns:ForEachTalent(unit, function(info, rank, configID)
+        local bonus = TalentBonus(info, rank, configID)
+        if bonus == nil then
+            result.unloaded = result.unloaded + 1
+        elseif bonus then
+            for _, stat in ipairs(STATS) do result[stat] = result[stat] + (bonus[stat] or 0) end
+            result.talents[#result.talents + 1] = bonus
+        end
+    end)
+    return readable and result or nil
+end

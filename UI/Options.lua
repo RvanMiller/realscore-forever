@@ -9,6 +9,7 @@ local CHECKBOXES = {
     { key = "showUnitTooltip", label = "Show scores in player tooltips" },
     { key = "tooltipInspect", label = "Inspect players on mouseover to get their scores", indent = true },
     { key = "showItemTooltip", label = "Show item scores and upgrades in item tooltips" },
+    { key = "showGearRank", label = "Show Gear Rank (stars for gear milestones such as hit cap)" },
     { key = "showGearScore", label = "Also show the traditional GearScore (item level based)" },
     { key = "shareScores", label = "Share scores with other RealScore users (group and guild)" },
     { key = "debug", label = "Show debug messages in chat" },

@@ -23,6 +23,13 @@ function ns.ItemScoreStats(rawStats, slotID)
             unmapped[key] = true
         end
     end
+    -- RANGED_HIT is hit for ranged attacks only. If an item also reports
+    -- normal hit, keep only the extra so the two can be added up without
+    -- counting the same hit twice (Hunters add both; everyone else uses HIT).
+    if stats.RANGED_HIT and stats.HIT then
+        local extra = stats.RANGED_HIT - stats.HIT
+        stats.RANGED_HIT = extra > 0 and extra or nil
+    end
     return stats, unmapped
 end
 
@@ -152,7 +159,7 @@ function ns.UnitKey(unit)
     return Readable(ns.Call(UnitGUID, unit)) or ns.UnitNameKey(unit)
 end
 
--- The cached entry for a unit, or nil: { realScore, gearScore, specName, class, time }
+-- The cached entry for a unit, or nil: { realScore, gearScore, stars, specName, class, time }
 function ns.GetCachedScore(unit)
     local key = ns.UnitKey(unit)
     return key and ns.scoreCache[key] or nil
@@ -163,6 +170,7 @@ local function CacheResult(key, result)
     ns.scoreCache[key] = {
         realScore = result.score and result.score.total or nil,
         gearScore = result.gearScore,
+        stars = result.rank and result.rank.stars or nil,
         specName = spec.name,
         class = spec.class,
         time = GetTime(),
@@ -171,7 +179,8 @@ end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
 -- inspecting them. treeOverride (1-3, optional) scores as that talent tree.
--- callback(result) with result = { unit, spec, scan, weights, score, gearScore }
+-- callback(result) with result = { unit, spec, scan, weights, score, gearScore, rank, talents }
+-- (rank: ns.GearRank, nil if the spec has no milestones; talents: ns:GetTalentBonuses)
 -- or { unit, error = "reason" }. score is nil if there is no spec or no weights;
 -- gearScore (traditional, item level based) is always set.
 function ns:GetUnitScore(unit, treeOverride, callback)
@@ -192,13 +201,22 @@ function ns:GetUnitScore(unit, treeOverride, callback)
                 return callback({ unit = unit, error = "the game or another addon started an inspect while the gear was loading" })
             end
             local spec = ns:GetUnitSpec(unit)
+            local talents = ns:GetTalentBonuses(unit) -- needs the inspect data too
             if not isPlayer then ns:DoneInspecting() end
             if treeOverride then ns.SetSpecTree(spec, treeOverride) end
             local weights = ns.GetWeights(spec)
             local score = weights and ns.ScoreGear(scan, weights) or nil
             local gearScore = ns.ScanGearScore(scan, spec.class)
-            local result = { unit = unit, spec = spec, scan = scan, weights = weights, score = score, gearScore = gearScore }
-            if key and not treeOverride and scan.pending == 0 then CacheResult(key, result) end
+            local level = ns.Num(ns.Call(UnitLevel, unit))
+            local rank = ns.GearRank(spec, scan, {
+                talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
+            })
+            local result = {
+                unit = unit, spec = spec, scan = scan, weights = weights,
+                score = score, gearScore = gearScore, rank = rank, talents = talents,
+            }
+            local complete = scan.pending == 0 and not (rank and rank.incomplete)
+            if key and not treeOverride and complete then CacheResult(key, result) end
             callback(result)
         end)
     end

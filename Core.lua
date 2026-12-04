@@ -6,6 +6,7 @@ ns.version = GetMetadata(ADDON_NAME, "Version") or "dev"
 
 local defaults = {
     showGearScore = true,      -- also show the traditional ilvl-based Gear Score
+    showGearRank = true,       -- Gear Rank stars for gear milestones (hit cap, ...)
     showCharacterScore = true, -- scores on the character sheet
     showUnitTooltip = true,    -- scores in player tooltips
     tooltipInspect = true,     -- inspect players on mouseover to get their scores
