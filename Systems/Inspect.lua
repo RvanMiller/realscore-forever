@@ -54,6 +54,10 @@ function ns:INSPECT_READY(guid)
 end
 ns:RegisterEventIfValid("INSPECT_READY")
 
+function ns:IsInspecting()
+    return pending ~= nil
+end
+
 -- Releases the inspect data when we're done reading it, unless the game's own
 -- inspect window is open and still using it.
 function ns:DoneInspecting()

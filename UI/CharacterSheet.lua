@@ -1,0 +1,83 @@
+-- RealScore: shows the player's RealScore and Gear Score on the character
+-- sheet (bottom-left of the character model). Hovering shows the breakdown.
+local _, ns = ...
+
+local BREAKDOWN_LINES = 6 -- stats listed in the hover breakdown
+
+local frame
+
+local function SpecName(spec)
+    if not spec or not spec.tree then return nil end
+    return (spec.name or ("Tree " .. spec.tree))
+end
+
+local function ShowBreakdown(owner)
+    local result = ns.playerResult
+    if not result then return end
+    GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("RealScore")
+
+    local score = result.score
+    if score then
+        GameTooltip:AddDoubleLine(SpecName(result.spec) or "", score.total, 1, 1, 1, 1, 0.82, 0)
+        local names = {}
+        for name in pairs(score.points) do names[#names + 1] = name end
+        table.sort(names, function(a, b) return score.points[a] > score.points[b] end)
+        for i = 1, math.min(#names, BREAKDOWN_LINES) do
+            local name = names[i]
+            GameTooltip:AddDoubleLine("  " .. (ns.SCORE_STAT_LABELS[name] or name),
+                math.floor(score.points[name] + 0.5), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
+        end
+    else
+        GameTooltip:AddLine("No spec detected: spend talent points.", 1, 0.5, 0)
+    end
+
+    if ns.db.showGearScore then
+        GameTooltip:AddDoubleLine("Gear Score (item level)", result.gearScore, 1, 1, 1, 1, 0.82, 0)
+    end
+    GameTooltip:AddLine("/realscore score for the full breakdown", 0.5, 0.5, 0.5)
+    GameTooltip:Show()
+end
+
+local function Update()
+    if not frame then return end
+    local result = ns.playerResult
+    if not ns.db.showCharacterScore or not result then
+        frame:Hide()
+        return
+    end
+
+    local lines = {}
+    local realScore = result.score and result.score.total or "-"
+    lines[#lines + 1] = "RealScore |cffffffff" .. realScore .. "|r"
+    if ns.db.showGearScore then
+        lines[#lines + 1] = "GearScore |cffffffff" .. result.gearScore .. "|r"
+    end
+    frame.text:SetText(table.concat(lines, "\n"))
+    frame:SetSize(frame.text:GetStringWidth() + 4, frame.text:GetStringHeight() + 4)
+    frame:Show()
+end
+
+local function Create()
+    if frame or not PaperDollFrame then return end
+    -- Classic-style clients call the model CharacterModelFrame, newer ones CharacterModelScene.
+    local anchor = CharacterModelScene or CharacterModelFrame or PaperDollFrame
+
+    frame = CreateFrame("Frame", nil, PaperDollFrame)
+    frame:SetPoint("BOTTOMLEFT", anchor, "BOTTOMLEFT", 8, 8)
+    frame:SetFrameLevel(anchor:GetFrameLevel() + 10)
+    frame.text = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    frame.text:SetPoint("BOTTOMLEFT", 2, 2)
+    frame.text:SetJustifyH("LEFT")
+
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter", ShowBreakdown)
+    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    PaperDollFrame:HookScript("OnShow", Update)
+    Update()
+end
+
+ns:On("LOGIN", Create)
+ns:On("PLAYER_SCORE_UPDATED", Update)
+ns:On("SETTINGS_CHANGED", Update)

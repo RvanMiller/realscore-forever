@@ -148,7 +148,7 @@ local function CheckSpec()
     if signature == lastSignature then return end
     lastSignature = signature
     ns:Debug("Talents changed: " .. signature .. ", spec " .. tostring(spec.name or "none"))
-    if ns.OnPlayerChanged then ns:OnPlayerChanged("spec") end
+    ns:Fire("PLAYER_CHANGED", "spec")
 end
 
 local function OnSpecChanged(_, unit)

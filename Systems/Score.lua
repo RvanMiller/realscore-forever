@@ -32,33 +32,90 @@ function ns.GetWeights(spec)
     return classWeights and classWeights[spec.tree]
 end
 
--- Scores a gear scan (from ns:ScanGear) with a weight table. Returns:
+-- RealScore stats of one item, ready to weigh (applies the healer rule).
+local function WeighableStats(rawStats, slotID, weights)
+    local stats, unmapped = ns.ItemScoreStats(rawStats, slotID)
+    -- For healers: healing gear also carries spell damage, and spell damage
+    -- also heals, so an item's healing is the larger of the two.
+    if (weights.HEAL or 0) > 0 and stats.SP and (stats.HEAL or 0) < stats.SP then
+        stats.HEAL = stats.SP
+    end
+    return stats, unmapped
+end
+
+-- RealScore of a single item (unrounded): raw stats from ns.GetItemStats,
+-- the slot it goes in (for weapon DPS), and a weight table.
+function ns.ScoreItem(rawStats, slotID, weights)
+    local total = 0
+    for name, value in pairs((WeighableStats(rawStats, slotID, weights))) do
+        total = total + value * (weights[name] or 0)
+    end
+    return total
+end
+
+-- Scores a gear scan (from ns:ScanGear) with a weight table. Also stores each
+-- item's own score as item.realScore. Returns:
 --   total     : the RealScore (rounded)
 --   amounts   : { [stat] = summed amount } for every recognized stat
 --   points    : { [stat] = amount x weight } for weighted stats
 --   unmapped  : { [gameKey] = true } for stats RealScore does not recognize
 function ns.ScoreGear(scan, weights)
     local result = { total = 0, amounts = {}, points = {}, unmapped = {} }
-    local valuesHealing = (weights.HEAL or 0) > 0
     for _, item in ipairs(scan.items) do
-        local stats, unmapped = ns.ItemScoreStats(item.stats, item.slot)
-        -- For healers: healing gear also carries spell damage, and spell damage
-        -- also heals, so an item's healing is the larger of the two.
-        if valuesHealing and stats.SP and (stats.HEAL or 0) < stats.SP then
-            stats.HEAL = stats.SP
-        end
+        local stats, unmapped = WeighableStats(item.stats, item.slot, weights)
+        item.realScore = 0
         for name, value in pairs(stats) do
             result.amounts[name] = (result.amounts[name] or 0) + value
             local points = value * (weights[name] or 0)
             if points ~= 0 then
                 result.points[name] = (result.points[name] or 0) + points
                 result.total = result.total + points
+                item.realScore = item.realScore + points
             end
         end
         for key in pairs(unmapped or {}) do result.unmapped[key] = true end
     end
     result.total = math.floor(result.total + 0.5)
     return result
+end
+
+-- ------------------------------------------------------------
+-- Other players' scores, kept for this session so tooltips can show them.
+-- Keyed by GUID, or by name if the GUID is hidden; players whose GUID and
+-- name are both secret can't be cached.
+-- ------------------------------------------------------------
+
+ns.scoreCache = {}
+
+local function Readable(value)
+    return type(value) == "string" and not ns.IsSecret(value) and value ~= "" and value or nil
+end
+
+-- A stable key for a player unit, or nil if it can't be read.
+function ns.UnitKey(unit)
+    local guid = Readable(ns.Call(UnitGUID, unit))
+    if guid then return guid end
+    local name, realm = ns.Call(UnitName, unit)
+    name = Readable(name)
+    if not name then return nil end
+    return name .. "-" .. (Readable(realm) or "")
+end
+
+-- The cached entry for a unit, or nil: { realScore, gearScore, specName, class, time }
+function ns.GetCachedScore(unit)
+    local key = ns.UnitKey(unit)
+    return key and ns.scoreCache[key] or nil
+end
+
+local function CacheResult(key, result)
+    local spec = result.spec
+    ns.scoreCache[key] = {
+        realScore = result.score and result.score.total or nil,
+        gearScore = result.gearScore,
+        specName = spec.name,
+        class = spec.class,
+        time = GetTime(),
+    }
 end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
@@ -69,16 +126,25 @@ end
 function ns:GetUnitScore(unit, treeOverride, callback)
     local isPlayer = ns.IsPlayerUnit(unit)
     if isPlayer then unit = "player" end
+    -- Who the unit token points at now; "mouseover" or "target" can change
+    -- to someone else while the inspect and item loading are running.
+    local key = not isPlayer and ns.UnitKey(unit) or nil
 
     local function ScoreNow()
         ns:ScanGearWhenReady(unit, function(scan)
+            if key and ns.UnitKey(unit) ~= key then
+                ns:DoneInspecting()
+                return callback({ unit = unit, error = "the selected player changed before the inspect finished" })
+            end
             local spec = ns:GetUnitSpec(unit)
             if not isPlayer then ns:DoneInspecting() end
             if treeOverride then ns.SetSpecTree(spec, treeOverride) end
             local weights = ns.GetWeights(spec)
             local score = weights and ns.ScoreGear(scan, weights) or nil
             local gearScore = ns.ScanGearScore(scan, spec.class)
-            callback({ unit = unit, spec = spec, scan = scan, weights = weights, score = score, gearScore = gearScore })
+            local result = { unit = unit, spec = spec, scan = scan, weights = weights, score = score, gearScore = gearScore }
+            if key and not treeOverride and scan.pending == 0 then CacheResult(key, result) end
+            callback(result)
         end)
     end
 

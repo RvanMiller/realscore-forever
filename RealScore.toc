@@ -13,4 +13,8 @@ Systems\Gear.lua
 Systems\Inspect.lua
 Systems\Score.lua
 Systems\GearScore.lua
+Systems\Player.lua
+UI\CharacterSheet.lua
+UI\UnitTooltip.lua
+UI\ItemTooltip.lua
 Commands.lua

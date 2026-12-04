@@ -54,17 +54,21 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 - Shown in `/realscore score` (and per item with `items`) when `showGearScore` is on (`/realscore gs` toggles it)
 - Open question: WoW Forever item levels may differ from Classic's. If Forever rescaled them, the Gear Score range will differ from other Classic Gear Score addons.
 
-## Phase 4: Display
-- Character sheet: RealScore (and Gear Score) on the paperdoll
-- Tooltips: show a score when hovering over players (needs inspect data, see Phase 5)
-- Item tooltips: show what the item is worth for your current spec, and whether it beats what you have equipped
+## Phase 4: Display (built, needs in-game testing)
+- `Systems/Player.lua`: keeps `ns.playerResult` (your score) up to date. It is recalculated 0.5 s after gear or talent changes, so several changes close together count once, and again 3 s after login.
+- `UI/CharacterSheet.lua`: RealScore and GearScore at the bottom-left of the character model (moved from top-left, where it overlapped the head slot), with a breakdown of the top stats on hover. It anchors to `CharacterModelScene` / `CharacterModelFrame`.
+- `UI/UnitTooltip.lua`: RealScore (with spec) and GearScore in player tooltips. Your own come from `ns.playerResult`; other players' from the session cache.
+- `UI/ItemTooltip.lua`: the item's RealScore for your current spec and the difference vs what's equipped. Rings and trinkets compare with the weaker of the two; 2H compares with MH+OH; 1H with MH. Also the item's GearScore.
+- Internal messages in `Core.lua` (`ns:On` / `ns:Fire`): LOGIN, PLAYER_CHANGED, PLAYER_SCORE_UPDATED, SETTINGS_CHANGED
+- `/realscore toggle sheet|players|inspect|items` turns each display on or off
+- Not handled yet: an off-hand item while wearing a 2H; items your class can't wear still get a score.
 
-## Phase 5: Other players (inspect) (started early, for testing)
-- Built: `Systems/Inspect.lua`. `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time), then the gear scan and `ClearInspectPlayer` (skipped if the game's inspect window is open).
-- Built: other players' talents come from the inspect trait config (`Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID`, -1). Still to check in game.
-- Built: `/realscore score target [1-3]`, and `/realscore score 1-3` to score your own gear as another tree.
-- `UnitGUID`/`UnitName` can be secret in Forever, so GUIDs are compared only when both are readable, and names are shown only when readable.
-- Still to do: cache results by player (needs a usable GUID, or another key if GUIDs are secret), throttle inspects, tooltip display (Phase 4)
+## Phase 5: Other players (inspect) (mostly done)
+- `Systems/Inspect.lua`: `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time), then `ClearInspectPlayer`, skipped if the game's inspect window is open
+- Other players' talents come from the inspect trait config (`INSPECT_TRAIT_CONFIG_ID`, -1). Works in game (tested on a Protection Paladin).
+- `/realscore score target [1-3] [items]`; `/realscore score 1-3` scores your own gear as another tree
+- Session cache (`ns.scoreCache`), keyed by GUID, or by name if the GUID is secret. Players whose GUID and name are both secret can't be cached or shown in tooltips.
+- Inspecting on mouseover: out of combat, inspect window closed, at most every 2 s, re-checked after 10 min. A result is discarded if the mouseover/target switched to another player while it was loading.
 - Optional: share scores between RealScore users over an addon message channel
 
 ## Phase 6: Options and polish

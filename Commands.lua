@@ -204,6 +204,31 @@ end
 local function CmdGearScore()
     ns.db.showGearScore = not ns.db.showGearScore
     ns:Print("Traditional Gear Score " .. (ns.db.showGearScore and "shown" or "hidden") .. ".")
+    ns:Fire("SETTINGS_CHANGED")
+end
+
+-- /realscore toggle <name>: turns a display setting on or off.
+local TOGGLES = {
+    sheet = { key = "showCharacterScore", label = "Scores on the character sheet" },
+    players = { key = "showUnitTooltip", label = "Scores in player tooltips" },
+    inspect = { key = "tooltipInspect", label = "Inspecting players on mouseover" },
+    items = { key = "showItemTooltip", label = "Scores in item tooltips" },
+}
+local TOGGLE_ORDER = { "sheet", "players", "inspect", "items" }
+
+local function CmdToggle(args)
+    local toggle = TOGGLES[args:lower()]
+    if not toggle then
+        ns:Print("Usage: /realscore toggle <name>")
+        for _, name in ipairs(TOGGLE_ORDER) do
+            local t = TOGGLES[name]
+            print("  " .. name .. " - " .. t.label .. " (" .. (ns.db[t.key] and "on" or "off") .. ")")
+        end
+        return
+    end
+    ns.db[toggle.key] = not ns.db[toggle.key]
+    ns:Print(toggle.label .. ": " .. (ns.db[toggle.key] and "on" or "off") .. ".")
+    ns:Fire("SETTINGS_CHANGED")
 end
 
 local function CmdDebug()
@@ -220,6 +245,7 @@ local commands = {
     stats = CmdStats,
     item = CmdItem,
     gs = CmdGearScore,
+    toggle = CmdToggle,
     debug = CmdDebug,
     version = CmdVersion,
 }
@@ -233,6 +259,7 @@ local function PrintHelp()
     print("  /realscore stats items - same, with each item's stats")
     print("  /realscore item <item link> - raw stats the game reports for an item")
     print("  /realscore gs - toggle the traditional Gear Score")
+    print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items)")
     print("  /realscore debug - toggle debug output")
     print("  /realscore version - show the addon version")
 end

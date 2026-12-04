@@ -5,7 +5,11 @@ local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 ns.version = GetMetadata(ADDON_NAME, "Version") or "dev"
 
 local defaults = {
-    showGearScore = true, -- also show the traditional ilvl-based Gear Score
+    showGearScore = true,      -- also show the traditional ilvl-based Gear Score
+    showCharacterScore = true, -- scores on the character sheet
+    showUnitTooltip = true,    -- scores in player tooltips
+    tooltipInspect = true,     -- inspect players on mouseover to get their scores
+    showItemTooltip = true,    -- item value and upgrade difference in item tooltips
     debug = false,
 }
 
@@ -66,6 +70,48 @@ function ns.Retry(fn, tries, interval)
 end
 
 -- ------------------------------------------------------------
+-- Internal messages between RealScore's own modules:
+--   ns:On("NAME", fn) to listen, ns:Fire("NAME", ...) to send.
+--   LOGIN                 player logged in (saved variables ready)
+--   PLAYER_CHANGED        the player's gear or talents changed (reason)
+--   PLAYER_SCORE_UPDATED  ns.playerResult has a new score
+--   SETTINGS_CHANGED      a setting in ns.db changed
+-- ------------------------------------------------------------
+
+local listeners = {}
+
+function ns:On(name, fn)
+    listeners[name] = listeners[name] or {}
+    table.insert(listeners[name], fn)
+end
+
+function ns:Fire(name, ...)
+    for _, fn in ipairs(listeners[name] or {}) do
+        local ok, err = pcall(fn, ...)
+        if not ok then self:Debug("Error in " .. name .. " listener: " .. tostring(err)) end
+    end
+end
+
+-- ------------------------------------------------------------
+-- Tooltips: runs fn(tooltip) after the game fills a tooltip of the given
+-- type ("Unit" or "Item"); falls back to the older OnTooltipSet* scripts.
+-- ------------------------------------------------------------
+
+function ns.AddTooltipPostCall(dataType, fallbackScript, fn)
+    local function Safe(tooltip)
+        local ok, err = pcall(fn, tooltip)
+        if not ok then ns:Debug("Tooltip error: " .. tostring(err)) end
+    end
+    if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall
+        and Enum and Enum.TooltipDataType and Enum.TooltipDataType[dataType] then
+        if pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType[dataType], Safe) then return end
+    end
+    if GameTooltip and GameTooltip.HookScript then
+        pcall(GameTooltip.HookScript, GameTooltip, fallbackScript, Safe)
+    end
+end
+
+-- ------------------------------------------------------------
 -- Output
 -- ------------------------------------------------------------
 
@@ -113,4 +159,5 @@ end
 
 function ns:PLAYER_LOGIN()
     self:Debug("v" .. self.version .. " loaded. Type /realscore for commands.")
+    self:Fire("LOGIN")
 end

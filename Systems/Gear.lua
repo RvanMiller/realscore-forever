@@ -96,6 +96,6 @@ end
 
 function ns:PLAYER_EQUIPMENT_CHANGED(slot)
     self:Debug("Equipment changed in slot " .. tostring(slot))
-    if self.OnPlayerChanged then self:OnPlayerChanged("gear") end
+    self:Fire("PLAYER_CHANGED", "gear")
 end
 ns:RegisterEventIfValid("PLAYER_EQUIPMENT_CHANGED")
