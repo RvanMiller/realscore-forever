@@ -25,6 +25,21 @@ function ns.Num(value)
     return nil
 end
 
+-- True only for a readable `true` (comparing a secret value can raise an error).
+function ns.IsTrue(value)
+    return not ns.IsSecret(value) and value == true
+end
+
+-- True only for a readable `false`.
+function ns.IsFalse(value)
+    return not ns.IsSecret(value) and value == false
+end
+
+-- Whether a unit token refers to the player.
+function ns.IsPlayerUnit(unit)
+    return unit == "player" or ns.IsTrue(ns.Call(UnitIsUnit, unit, "player"))
+end
+
 local function PassResults(ok, ...)
     if not ok then return nil end
     return ...

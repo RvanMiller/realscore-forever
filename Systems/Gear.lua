@@ -56,21 +56,27 @@ end
 
 -- Scans a unit's equipment once. Returns:
 --   { totals = { [statKey] = sum }, items = { {slot, label, link, stats}, ... }, pending = n }
+-- An equipped item counts as pending until both its link and its data are
+-- available. Right after an inspect, GetInventoryItemID already knows what is
+-- worn, but GetInventoryItemLink can still return nil for some slots.
 function ns:ScanGear(unit)
     unit = unit or "player"
     local result = { totals = {}, items = {}, pending = 0 }
     for _, slot in ipairs(ns.GEAR_SLOTS) do
         local link = ns.Call(GetInventoryItemLink, unit, slot.id)
-        if type(link) == "string" and not ns.IsSecret(link) then
-            if ns.EnsureItemLoaded(link) then
-                local stats = ns.GetItemStats(link)
-                for key, value in pairs(stats) do
-                    result.totals[key] = (result.totals[key] or 0) + value
-                end
-                result.items[#result.items + 1] = { slot = slot.id, label = slot.label, link = link, stats = stats }
-            else
-                result.pending = result.pending + 1
+        if type(link) ~= "string" or ns.IsSecret(link) then link = nil end
+        local itemID = ns.Num(ns.Call(GetInventoryItemID, unit, slot.id))
+
+        if link and ns.EnsureItemLoaded(link) then
+            local stats = ns.GetItemStats(link)
+            for key, value in pairs(stats) do
+                result.totals[key] = (result.totals[key] or 0) + value
             end
+            result.items[#result.items + 1] = { slot = slot.id, label = slot.label, link = link, stats = stats }
+        elseif link or itemID then
+            -- Something is worn here, but its link or data hasn't arrived yet.
+            result.pending = result.pending + 1
+            if itemID then ns.Call(RequestLoadFn, itemID) end
         end
     end
     return result

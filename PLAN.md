@@ -26,11 +26,23 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 - Known limits, handled in Phase 2: enchants are not included (`GetItemStats` ignores them), and the weapon DPS total adds main hand, off hand and ranged together.
 - Gear stats are not character-sheet totals. The sheet also counts base stats, Agility→armor, talents (e.g. Shaman Toughness), buffs and enchants. RealScore rates gear, so it uses item stats only.
 
-## Phase 2: Stat weights and RealScore formula
-- Research weights for each class/tree (27) and fill in `Data/Weights.lua`
-- Not yet checked in game: crit %, defense and MP5 items in `/realscore item` (hit % works)
-- Score = Σ(stat × weight), then scale to a readable number
-- Decide how to count weapon DPS, armor, set bonuses and enchants
+## Phase 2: Stat weights and RealScore formula (built, needs in-game testing)
+- `Data/Stats.lua`: maps the game's stat keys to short RealScore names (STR, SP, HIT, ...). Hit, crit and haste are matched by pattern, because WoW Forever merged melee, ranged and spell hit/crit into one stat and the exact key isn't confirmed.
+- `Data/Weights.lua`: starting weights for all 27 class/tree combinations, from rough Classic-era estimates. Units: the spec's main stat = 1.0 (Str/Agi, spell damage, or healing); percent stats per 0.1%.
+- `Systems/Score.lua`: RealScore = Σ(stat × weight) over equipped items, rounded.
+  - If an item reports one stat under several keys, it is counted once (the larger value).
+  - Healers: an item's healing = max(healing, spell damage), since Forever's healing gear also carries spell damage.
+  - Weapon DPS counts by slot (main hand, off hand, ranged); it is not summed across weapons.
+  - Armor counts only for tanks (and very slightly for warriors). Character-sheet totals are not used.
+- `/realscore score`: shows the score, each stat's amount × weight = points, stats the spec ignores, and any stat keys not recognized.
+- **Decisions:**
+  - Scores are comparable within a spec. Across specs they're only roughly comparable, because weights use per-spec units. Calibrate later with real characters (e.g. a per-spec scale factor).
+  - Enchants are not counted yet (`GetItemStats` ignores them). Option for later: read the enchant ID from the item link and look it up in an enchant table.
+  - Item set bonuses are not counted yet (would need set data).
+- **To check in game:**
+  - Do any "Unrecognized stats" show in `/realscore score`? Report them so they can be mapped.
+  - Crit %, defense, MP5 and Expertise items in `/realscore item`, and what unit Expertise uses.
+  - Do the scores look sensible across different characters and specs?
 
 ## Phase 3: Traditional Gear Score
 - ilvl/rarity-based formula (adapt a known Classic Gear Score formula)
@@ -41,9 +53,12 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 - Tooltips: show a score when hovering over players (needs inspect data, see Phase 5)
 - Item tooltips: show what the item is worth for your current spec, and whether it beats what you have equipped
 
-## Phase 5: Other players (inspect)
-- `NotifyInspect` → `INSPECT_READY`, then read their gear and spec (`GetInspectSpecialization(unit)`, still to check in this client)
-- Cache results by player GUID, with a cooldown so inspect requests don't get throttled
+## Phase 5: Other players (inspect) (started early, for testing)
+- Built: `Systems/Inspect.lua`. `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time), then the gear scan and `ClearInspectPlayer` (skipped if the game's inspect window is open).
+- Built: other players' talents come from the inspect trait config (`Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID`, -1). Still to check in game.
+- Built: `/realscore score target [1-3]`, and `/realscore score 1-3` to score your own gear as another tree.
+- `UnitGUID`/`UnitName` can be secret in Forever, so GUIDs are compared only when both are readable, and names are shown only when readable.
+- Still to do: cache results by player (needs a usable GUID, or another key if GUIDs are secret), throttle inspects, tooltip display (Phase 4)
 - Optional: share scores between RealScore users over an addon message channel
 
 ## Phase 6: Options and polish

@@ -66,6 +66,88 @@ function ns.SortedStatKeys(stats)
     return keys
 end
 
+-- ------------------------------------------------------------
+-- RealScore stat names
+-- Items report stats under the game's keys (above); weights in
+-- Data/Weights.lua use these shorter RealScore names instead.
+-- ------------------------------------------------------------
+
+local STAT_NAMES = {
+    ITEM_MOD_STRENGTH_SHORT = "STR",
+    ITEM_MOD_AGILITY_SHORT = "AGI",
+    ITEM_MOD_STAMINA_SHORT = "STA",
+    ITEM_MOD_INTELLECT_SHORT = "INT",
+    ITEM_MOD_SPIRIT_SHORT = "SPI",
+    RESISTANCE0_NAME = "ARMOR",
+    ITEM_MOD_ARMOR_SHORT = "ARMOR",
+    ITEM_MOD_ATTACK_POWER_SHORT = "AP",
+    ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "RAP",
+    ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "FERAL_AP",
+    ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "SP",
+    ITEM_MOD_SPELL_POWER_SHORT = "SP",
+    ITEM_MOD_SPELL_HEALING_DONE_SHORT = "HEAL",
+    ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = "SP_ARCANE",
+    ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = "SP_FIRE",
+    ITEM_MOD_FROST_DAMAGE_DONE_SHORT = "SP_FROST",
+    ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = "SP_HOLY",
+    ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = "SP_NATURE",
+    ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "SP_SHADOW",
+    ITEM_MOD_MANA_REGENERATION_SHORT = "MP5",
+    ITEM_MOD_POWER_REGEN0_SHORT = "MP5",
+    ITEM_MOD_DEFENSE_SKILL_RATING = "DEF",
+    ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "DEF",
+    ITEM_MOD_DODGE_RATING = "DODGE",
+    ITEM_MOD_DODGE_RATING_SHORT = "DODGE",
+    ITEM_MOD_PARRY_RATING = "PARRY",
+    ITEM_MOD_PARRY_RATING_SHORT = "PARRY",
+    ITEM_MOD_BLOCK_RATING = "BLOCK",
+    ITEM_MOD_BLOCK_RATING_SHORT = "BLOCK",
+    ITEM_MOD_BLOCK_VALUE = "BLOCK_VALUE",
+    ITEM_MOD_BLOCK_VALUE_SHORT = "BLOCK_VALUE",
+    ITEM_MOD_EXPERTISE_RATING = "EXPERTISE",
+    ITEM_MOD_EXPERTISE_RATING_SHORT = "EXPERTISE",
+    ITEM_MOD_HEALTH_SHORT = "HEALTH",
+    ITEM_MOD_MANA_SHORT = "MANA",
+    ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "DPS", -- becomes MH_DPS / OH_DPS / RANGED_DPS by slot
+    RESISTANCE1_NAME = "RESIST",
+    RESISTANCE2_NAME = "RESIST",
+    RESISTANCE3_NAME = "RESIST",
+    RESISTANCE4_NAME = "RESIST",
+    RESISTANCE5_NAME = "RESIST",
+    RESISTANCE6_NAME = "RESIST",
+}
+
+-- WoW Forever merged melee, ranged and spell hit (and crit) into one stat, and
+-- the exact key the client reports is not certain, so match these by pattern.
+local STAT_PATTERNS = {
+    { "_HIT_", "HIT" },
+    { "_CRIT_", "CRIT" },
+    { "_HASTE_", "HASTE" },
+}
+
+-- RealScore stat name for a game stat key, or nil if not recognized.
+function ns.StatName(key)
+    local name = STAT_NAMES[key]
+    if name then return name end
+    for _, pattern in ipairs(STAT_PATTERNS) do
+        if key:find(pattern[1], 1, true) then return pattern[2] end
+    end
+    return nil
+end
+
+-- English labels for RealScore stats (localization: Phase 6).
+ns.SCORE_STAT_LABELS = {
+    STR = "Strength", AGI = "Agility", STA = "Stamina", INT = "Intellect", SPI = "Spirit",
+    ARMOR = "Armor", AP = "Attack power", RAP = "Ranged attack power", FERAL_AP = "Feral attack power",
+    SP = "Spell damage", HEAL = "Healing",
+    SP_ARCANE = "Arcane damage", SP_FIRE = "Fire damage", SP_FROST = "Frost damage",
+    SP_HOLY = "Holy damage", SP_NATURE = "Nature damage", SP_SHADOW = "Shadow damage",
+    MP5 = "Mana per 5 sec", HIT = "Hit (0.1%)", CRIT = "Crit (0.1%)", HASTE = "Haste (0.1%)",
+    EXPERTISE = "Expertise", DEF = "Defense", DODGE = "Dodge (0.1%)", PARRY = "Parry (0.1%)",
+    BLOCK = "Block (0.1%)", BLOCK_VALUE = "Block value", HEALTH = "Health", MANA = "Mana",
+    MH_DPS = "Main-hand DPS", OH_DPS = "Off-hand DPS", RANGED_DPS = "Ranged DPS", RESIST = "Resistances",
+}
+
 function ns.FormatNumber(value)
     if value == math.floor(value) then return tostring(value) end
     return string.format("%.1f", value)

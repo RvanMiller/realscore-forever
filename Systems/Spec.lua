@@ -19,12 +19,21 @@ local function ActiveConfigID()
     end
 end
 
--- Returns the player's talent trees in display order:
+-- Config ID that holds the talents of the player being inspected.
+local INSPECT_CONFIG_ID = (Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID) or -1
+
+-- Returns a unit's talent trees in display order:
 --   { { name = "Elemental", points = 31 }, ... }, or nil if unreadable.
-function ns:GetPlayerTalentTrees()
+-- For anyone but the player, the unit must have been inspected (ns:InspectUnit).
+function ns:GetTalentTrees(unit)
     local T = C_Traits
     if type(T) ~= "table" then return nil end
-    local configID = ActiveConfigID()
+    local configID
+    if ns.IsPlayerUnit(unit) then
+        configID = ActiveConfigID()
+    else
+        configID = INSPECT_CONFIG_ID
+    end
     if not configID then return nil end
 
     local config = ns.Call(T.GetConfigInfo, configID)
@@ -70,10 +79,12 @@ function ns:GetPlayerTalentTrees()
 end
 
 -- Returns { class = "SHAMAN", trees = {...} or nil, tree = index or nil, name = "Elemental" or nil }.
--- `tree` is nil when no points are spent or two trees tie for the most.
-function ns:GetPlayerSpec()
-    local _, classToken = UnitClass("player")
-    local spec = { class = classToken, trees = self:GetPlayerTalentTrees() }
+-- `tree` is nil when no points are spent, two trees tie for the most, or the
+-- talents can't be read.
+function ns:GetUnitSpec(unit)
+    local _, classToken = ns.Call(UnitClass, unit)
+    if type(classToken) ~= "string" or ns.IsSecret(classToken) then classToken = nil end
+    local spec = { class = classToken, trees = self:GetTalentTrees(unit) }
     if not spec.trees then return spec end
 
     local best, tied
@@ -91,6 +102,19 @@ function ns:GetPlayerSpec()
         spec.name = spec.trees[best].name
     end
     return spec
+end
+
+function ns:GetPlayerSpec()
+    return self:GetUnitSpec("player")
+end
+
+-- Makes a spec use another talent tree ("score as if Elemental"): for testing
+-- other specs, or when an inspected player's talents can't be read.
+function ns.SetSpecTree(spec, tree)
+    spec.tree = tree
+    spec.name = (spec.trees and spec.trees[tree] and spec.trees[tree].name)
+        or (ns.TREE_NAMES[spec.class] and ns.TREE_NAMES[spec.class][tree])
+    spec.overridden = true
 end
 
 -- Talent changes and dual-spec swaps. Not every client has every event,

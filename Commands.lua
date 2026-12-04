@@ -63,6 +63,112 @@ local function CmdStats(args)
     end)
 end
 
+local function ScoreStatLabel(name)
+    return ns.SCORE_STAT_LABELS[name] or name
+end
+
+-- A unit's name for display, or the unit token if the name is hidden (secret).
+local function UnitLabel(unit)
+    if unit == "player" then return "You" end
+    local name = ns.Call(UnitName, unit)
+    if type(name) == "string" and not ns.IsSecret(name) and name ~= "" then return name end
+    return unit
+end
+
+local UNIT_WORDS = { target = "target", t = "target", mouseover = "mouseover", focus = "focus" }
+
+local function PrintScoreUsage()
+    ns:Print("Usage: /realscore score [target] [1-3] [items]")
+    print("  /realscore score - your score")
+    print("  /realscore score target - your target's score (inspects them)")
+    print("  /realscore score 1 - your gear scored as talent tree 1 (e.g. Elemental)")
+    print("  /realscore score target 2 - your target scored as tree 2")
+    print("  add 'items' to list each item that was read")
+end
+
+-- /realscore score [target|mouseover|focus] [1-3]: a RealScore and what it is made of.
+local function CmdScore(args)
+    local unit, tree, showItems = "player", nil, false
+    for word in args:lower():gmatch("%S+") do
+        local number = tonumber(word)
+        if UNIT_WORDS[word] then
+            unit = UNIT_WORDS[word]
+        elseif word == "items" then
+            showItems = true
+        elseif number and number >= 1 and number <= 3 and number % 1 == 0 then
+            tree = number
+        else
+            return PrintScoreUsage()
+        end
+    end
+
+    local who = UnitLabel(unit)
+    if unit ~= "player" then ns:Print("Inspecting " .. who .. "...") end
+
+    ns:GetUnitScore(unit, tree, function(result)
+        if result.error then
+            ns:Print("|cffff8000" .. who .. ": " .. result.error .. "|r")
+            return
+        end
+        local score, spec, scan, weights = result.score, result.spec, result.scan, result.weights
+        if scan.pending > 0 then
+            ns:Print("|cffff8000" .. scan.pending .. " items not loaded yet; the score may be low. Try again.|r")
+        end
+        if not spec.tree then
+            if not spec.trees then
+                ns:Print(who .. ": talents could not be read. Add a tree number, e.g. /realscore score "
+                    .. (unit ~= "player" and (unit .. " ") or "") .. "1")
+            else
+                ns:Print(who .. ": no spec (no talent points spent, or two trees tied). Add a tree number to score anyway.")
+            end
+            return
+        end
+        local specName = (spec.name or ("tree " .. spec.tree)) .. " " .. tostring(spec.class)
+        if spec.overridden then specName = specName .. ", chosen tree" end
+        if not score then
+            ns:Print("No weights for " .. specName .. " (tree " .. spec.tree .. ").")
+            return
+        end
+
+        ns:Print(who .. ": RealScore |cffffd100" .. score.total .. "|r (" .. specName .. ", "
+            .. #scan.items .. " items)")
+        if showItems then
+            for _, item in ipairs(scan.items) do
+                print("  " .. item.label .. ": " .. item.link)
+            end
+        end
+
+        -- Weighted stats, largest contribution first: amount x weight = points
+        local names = {}
+        for name in pairs(score.points) do names[#names + 1] = name end
+        table.sort(names, function(a, b) return score.points[a] > score.points[b] end)
+        for _, name in ipairs(names) do
+            print(string.format("  %s: %s x %s = %d", ScoreStatLabel(name),
+                ns.FormatNumber(score.amounts[name]), tostring(weights[name]), math.floor(score.points[name] + 0.5)))
+        end
+
+        -- Recognized stats that count 0 for this spec
+        local ignored = {}
+        for name, amount in pairs(score.amounts) do
+            if not score.points[name] then
+                ignored[#ignored + 1] = ScoreStatLabel(name) .. " " .. ns.FormatNumber(amount)
+            end
+        end
+        if #ignored > 0 then
+            table.sort(ignored)
+            print("  |cff999999Not counted for this spec: " .. table.concat(ignored, ", ") .. "|r")
+        end
+
+        -- Game stat keys RealScore doesn't recognize (please report these)
+        local unknown = {}
+        for key in pairs(score.unmapped) do unknown[#unknown + 1] = key end
+        if #unknown > 0 then
+            table.sort(unknown)
+            print("  |cffff8000Unrecognized stats: " .. table.concat(unknown, ", ") .. "|r")
+        end
+    end)
+end
+
 -- /realscore item <shift-click an item>: raw GetItemStats keys, for checking
 -- which stats the client reports compared with the item's tooltip.
 local function CmdItem(args)
@@ -101,6 +207,7 @@ local function CmdVersion()
 end
 
 local commands = {
+    score = CmdScore,
     stats = CmdStats,
     item = CmdItem,
     gs = CmdGearScore,
@@ -110,6 +217,9 @@ local commands = {
 
 local function PrintHelp()
     ns:Print("Commands:")
+    print("  /realscore score - your RealScore and how it is calculated")
+    print("  /realscore score target - your target's RealScore (inspects them)")
+    print("  /realscore score 1-3 - score as a talent tree (e.g. 1 = Elemental)")
     print("  /realscore stats - your spec and summed gear stats")
     print("  /realscore stats items - same, with each item's stats")
     print("  /realscore item <item link> - raw stats the game reports for an item")

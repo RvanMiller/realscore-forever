@@ -10,4 +10,6 @@ Data\Stats.lua
 Data\Weights.lua
 Systems\Spec.lua
 Systems\Gear.lua
+Systems\Inspect.lua
+Systems\Score.lua
 Commands.lua
