@@ -2,7 +2,7 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased (0.1.0)
+## 0.1.0-beta.1 (2026-12-04)
 
 First version, for World of Warcraft: Forever (Interface 16001).
 
