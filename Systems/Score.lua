@@ -2,7 +2,7 @@
 -- stats (Data/Stats.lua), then sums stat x weight for the spec (Data/Weights.lua).
 --
 -- Not counted yet: enchants (C_Item.GetItemStats ignores them) and item set
--- bonuses. See PLAN.md.
+-- bonuses. See docs/SCORING.md.
 local _, ns = ...
 
 local DPS_BY_SLOT = { [16] = "MH_DPS", [17] = "OH_DPS", [18] = "RANGED_DPS" }

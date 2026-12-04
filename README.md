@@ -1,5 +1,125 @@
-# Real Score Addon for WoW
+# RealScore
 
-Measures a character's power by calculating their attributes and applying weights that are specific to their class and specialization.
+A World of Warcraft: Forever addon that rates a character's gear by the stats that matter for their class and spec, instead of by item level.
 
-Meant to be a better 'Gear Score' addon by measuring attributes instead of ilvl, which can be misleading if a lower ilvl item has a better attribute distribution for that class and spec.  Due to traditional Gear Score addons being popular, this addon also shows the traditional Gear Score but can be turned off as an option.
+Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows a **Gear Rank** (0–5 stars for reaching milestones such as the hit cap) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
+
+> Status: early development (0.1.0, unreleased). Weights and some targets are starting estimates that still need tuning in game.
+
+## Features
+
+- **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees. Your spec is the talent tree with the most points.
+- **Gear Rank**: one star for each milestone reached. So far: hit cap (8% melee and ranged, 17% spells) and, for tanks, crit immunity (defense).
+- **Traditional GearScore** (GearScoreLite formula).
+- **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
+- **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
+- **Item tooltips**: an item's RealScore for your spec, and how much it gains or loses against what you wear.
+- **Score sharing** between RealScore users in your group and guild.
+- **Your own weights and targets** per spec, saved between sessions.
+- A settings page under Options → AddOns → RealScore.
+
+## Requirements
+
+- World of Warcraft: Forever, Interface 16001 (client 1.60.1). After a game patch the addon list may show "Incompatible" until `## Interface:` in `RealScore.toc` is updated.
+
+## Installation
+
+1. Exit the game.
+2. Extract the release zip into your WoW Forever installation's `Interface\AddOns` folder, so that `Interface\AddOns\RealScore\RealScore.toc` exists.
+3. Start the game, and check that RealScore is enabled in the AddOns list on the character select screen.
+
+Settings are saved account-wide in `WTF\Account\<account>\SavedVariables\RealScore.lua`.
+
+## Usage
+
+Open your character sheet to see your scores, and hover over other players to see theirs. Commands work with `/realscore` or the shorter `/rscore`:
+
+| Command | Does |
+|---|---|
+| `/rscore score [target] [1-3] [items]` | Your RealScore (or your target's) with every stat's contribution. `1-3` scores as that talent tree; `items` lists each item |
+| `/rscore rank [target] [1-3]` | Gear Rank stars, each milestone's progress and how it adds up |
+| `/rscore stats [items]` | Your spec and the summed stats of your gear |
+| `/rscore item <item link>` | The raw stats the game reports for an item |
+| `/rscore weights [1-3]` | The stat weights for your spec (or a tree) |
+| `/rscore weight [1-3] <STAT> <value\|reset>` | Set your own weight, e.g. `/rscore weight HIT 1.6`; `/rscore weight reset` resets them all |
+| `/rscore cap [1-3] <hit\|defense> <value\|reset>` | Change a Gear Rank target |
+| `/rscore toggle <sheet\|players\|inspect\|items\|share\|rank>` | Turn a display on or off |
+| `/rscore gs` | Show or hide the traditional GearScore |
+| `/rscore options` | Open the settings page |
+| `/rscore debug` | Debug messages in chat |
+| `/rscore diag` | Raw hit, defense and talent values, for checking Gear Rank |
+| `/rscore version` | The addon version |
+
+## Development
+
+### Setup
+
+You need WoW Forever installed, git, and an editor. VS Code with a Lua language extension works well.
+
+1. Clone the repository anywhere, e.g. `D:\Dev\Projects\WowAddon\RealScore`.
+2. Link it into the game's AddOns folder instead of copying, so the game loads your working copy. The link must be named `RealScore`, like the TOC file. In PowerShell:
+
+   ```powershell
+   New-Item -ItemType Junction -Path "<WoW Forever folder>\Interface\AddOns\RealScore" -Target "D:\Dev\Projects\WowAddon\RealScore"
+   ```
+
+   Or from `cmd`: `mklink /J "<WoW Forever folder>\Interface\AddOns\RealScore" "D:\Dev\Projects\WowAddon\RealScore"`.
+3. Optional: put the reference addon ForeverDungeonJournal in `docs/sample_addons/`. It is ignored by git, and is the best source for how this client's API behaves.
+
+### Workflow
+
+- After editing a `.lua` file, type `/reload` in game.
+- After adding a file or changing `RealScore.toc`, restart the game: the TOC is only read at startup.
+- Show Lua errors with `/console scriptErrors 1`, or use an error-catching addon such as BugSack.
+- `/rscore debug` logs talent changes, inspects and shared scores. `/rscore score items`, `/rscore item <link>` and `/rscore diag` show the raw numbers behind a score.
+
+There is no automated test suite or Lua interpreter in the project; changes are tested in game. When a change touches scoring or inspecting, check:
+
+- your own score, stars and the character sheet after `/reload`, a gear swap and a talent change;
+- another player with `/rscore score target`, and their tooltip on mouseover;
+- the game's inspect window still shows their gear;
+- item tooltips for an item you could equip.
+
+### Project layout
+
+```
+RealScore.toc        addon manifest: Interface version, load order, saved variables
+Core.lua             namespace, events, internal messages, safe API helpers, settings defaults
+Localization.lua     ns.L text table
+Commands.lua         /realscore and /rscore
+Data/                stat keys, weights, Gear Rank milestones (the numbers to tune)
+Systems/             reading gear, talents and inspects; calculating scores; sharing
+UI/                  character sheet, tooltips, settings page
+docs/                developer documentation (not shipped in releases)
+```
+
+Documentation:
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, data flow, internal messages, saved variables, inspecting and sharing
+- [docs/SCORING.md](docs/SCORING.md): how RealScore, Gear Rank and GearScore are calculated, and open questions
+- [docs/CLIENT-NOTES.md](docs/CLIENT-NOTES.md): WoW Forever API facts the code relies on
+
+Tuning a weight or a target means editing `Data/Weights.lua` or `Data/Ranks.lua`. The in-game `/rscore weight` and `/rscore cap` commands are the quick way to try a value first.
+
+## Releases
+
+Versions follow [semantic versioning](https://semver.org): `## Version:` in `RealScore.toc` is the single source, and the addon reads it at runtime (`/rscore version`). Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+To make a release:
+
+1. Check the Interface number against the live game (`/dump (select(4, GetBuildInfo()))`) and update `## Interface:` if it changed.
+2. Set `## Version:` in `RealScore.toc`, and move the "Unreleased" entries in `CHANGELOG.md` under the new version and date.
+3. Commit, then tag: `git tag v0.1.0`.
+4. Build the zip from the tag:
+
+   ```
+   git archive --format=zip --prefix=RealScore/ -o RealScore-0.1.0.zip v0.1.0
+   ```
+
+   `.gitattributes` keeps `docs/` and the git files out of the zip, so it contains just the `RealScore` folder the game needs.
+5. Test the zip: extract it into a clean `Interface\AddOns` (with your development link removed) and log in.
+6. Publish the zip with the changelog entry. No distribution site is set up yet; GitHub Releases, CurseForge and Wago are the usual choices.
+
+## License
+
+RealScore is released under the [MIT License](LICENSE).

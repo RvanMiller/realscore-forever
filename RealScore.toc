@@ -2,6 +2,7 @@
 ## Title: RealScore
 ## Notes: Rates character power from class/spec-weighted stats instead of item level.
 ## Version: 0.1.0
+## X-License: MIT
 ## SavedVariables: RealScoreDB
 # Interface 16001 = WoW Forever 1.60.1. Check after patches with: /dump (select(4, GetBuildInfo()))
 

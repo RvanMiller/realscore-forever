@@ -139,7 +139,7 @@ function ns.StatName(key)
     return nil
 end
 
--- English labels for RealScore stats (localization: Phase 6).
+-- English labels for RealScore stats (translated through ns.L, see ns.ScoreStatLabel).
 ns.SCORE_STAT_LABELS = {
     STR = "Strength", AGI = "Agility", STA = "Stamina", INT = "Intellect", SPI = "Spirit",
     ARMOR = "Armor", AP = "Attack power", RAP = "Ranged attack power", FERAL_AP = "Feral attack power",

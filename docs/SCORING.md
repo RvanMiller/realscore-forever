@@ -1,0 +1,93 @@
+# Scoring
+
+RealScore shows three numbers for a character. This document explains how each is calculated, which values are confirmed in game, and what is still open.
+
+| | Answers | Source |
+|---|---|---|
+| **RealScore** | How strong is this gear for this spec? | `Systems/Score.lua`, `Data/Weights.lua` |
+| **Gear Rank** (0–5 stars) | Has this gear reached the milestones that matter for this role (hit cap, crit immunity, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
+| **GearScore** | The traditional item-level score other addons show | `Systems/GearScore.lua` |
+
+## RealScore
+
+RealScore = Σ (stat amount × weight) over all equipped items, rounded.
+
+- **Stats** come from `C_Item.GetItemStats` for each equipped item (slots 1–18, except the shirt). The game's keys are mapped to RealScore names in `Data/Stats.lua`; unknown keys are listed under "Unrecognized stats" in `/realscore score`.
+- **Spec**: the talent tree with the most points (`Systems/Spec.lua`). With no points spent or two trees tied there is no spec and no RealScore; `/realscore score 1-3` scores as a chosen tree.
+- **Weights**: `Data/Weights.lua`, one table per class and tree, with the user's own values (`/realscore weight`) on top.
+  - Units: the spec's main stat = 1.0 (Strength/Agility for physical specs, spell damage for casters, healing for healers).
+  - Percent stats (hit, crit, haste, dodge, parry, block) come back in tenths of a percent (1.5% hit = 15), so their weights are per 0.1%.
+  - Stats a table leaves out count 0.
+- **Item rules:**
+  - A stat reported under several keys on one item (e.g. melee and spell hit) counts once, the larger value.
+  - Hit is one stat in WoW Forever, for melee, ranged and spells. Hit "for ranged attacks only" is a separate stat, `RANGED_HIT`, which only Hunters weigh. If an item reports both, `RANGED_HIT` keeps only the extra, so nothing counts twice.
+  - Healers: an item's healing is the larger of its healing and spell damage (Forever's healing gear also carries spell damage).
+  - Weapon DPS counts by slot: `MH_DPS`, `OH_DPS`, `RANGED_DPS`.
+- **Not counted:** enchants (`GetItemStats` ignores them), item set bonuses, base stats, talents and buffs. RealScore rates gear, not character-sheet totals.
+- **Comparing:** scores compare well within one spec. Across specs they only compare roughly, because each spec's weights use its own units.
+
+The starting weights are rough Classic-era estimates and need tuning with real characters.
+
+### Item tooltips
+
+An item's own RealScore for your current spec, and the difference against what you wear in that slot:
+
+- rings and trinkets compare with the weaker of your two;
+- a two-hander compares with main hand + off hand;
+- "(equipped)" when it is the item you wear.
+
+Not handled yet: an off-hand while you wear a two-hander, and items your class can't use still get a score.
+
+## Gear Rank
+
+0 to 5 stars: one star for each milestone reached. RealScore's weighted sum can't tell whether a key stat has reached its cap (hit past the cap does little), so Gear Rank checks the caps directly.
+
+- **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
+- **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
+- **Amounts are totals**, like the character sheet's:
+  - Yourself: the game's own number (`GetHitModifier` / `GetSpellHitModifier`, the larger; `UnitDefense`), which includes talents, enchants and buffs. It's ignored if it comes out below what gear alone gives.
+  - Other players: base + gear + talents. Their enchants and buffs can't be seen.
+- **Talents** (`Systems/Talents.lua`): each learned talent's description is read for hit ("chance to hit … by 1%", "resist your … spells") and defense ("Defense skill by 2"), using `C_Traits.GetTraitDescription(entry, rank)` and falling back to the spell description × rank. Any talent hit counts as plain hit, because hit is normalized in Forever. English descriptions only for now.
+- **Targets** can be changed per spec with `/realscore cap [1-3] <hit|defense> <value|reset>`.
+- Your own rank updates when gear or talents change, not when a buff comes or goes.
+
+| Milestone | Roles | Default target | Status |
+|---|---|---|---|
+| Hit cap | melee, ranged, tank | 8% hit | Confirmed (WoW Forever cap) |
+| Hit cap | caster | 17% hit | Confirmed (WoW Forever cap) |
+| Crit immunity | tank | 440 defense (300 base at level 60 + 140) | Classic's number against level 63 bosses; unconfirmed in Forever |
+
+Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
+
+Healers have no milestones yet, so no stars are shown for them.
+
+### Ideas for the next milestones
+
+- Casters: spell damage thresholds after the hit cap
+- Healers: healing and MP5 thresholds
+- Melee and tanks: Expertise cap, once its unit is known
+- Tanks: an effective-health threshold (stamina and armor)
+- RealScore counting hit past the cap as worth little or nothing
+
+## GearScore
+
+The GearScoreLite formula, per item:
+
+`floor((itemLevel - A) / B × slotModifier × 1.8618 × qualityScale)`, at least 0.
+
+- A and B depend on rarity, with a separate table for item level ≤ 120 (all of Classic).
+- Slot modifiers: two-hander 2.0; head, chest, legs, one-hander, shield, held in off hand 1.0; shoulder, waist, feet, hands 0.75; neck, wrist, finger, back, trinket 0.5625; ranged, thrown, relic 0.3164.
+- Poor and common items × 0.005; legendary items scored as epic × 1.3.
+- Hunters: melee weapons × 0.3164, ranged weapon × 5.3224.
+- Item level from `GetDetailedItemLevelInfo` when available.
+
+If WoW Forever rescaled item levels, its GearScore range will differ from other Classic GearScore addons.
+
+## Open questions to check in game
+
+- Stat keys for crit, defense, MP5 and Expertise (`/realscore item <link>`), and what unit Expertise uses.
+- The key for hit "for ranged attacks only" (assumed `ITEM_MOD_HIT_RANGED_RATING(_SHORT)`).
+- Whether defense on items is defense skill, and whether 440 total defense makes a tank crit-immune in Forever.
+- What `GetHitModifier` returns in Forever: the full total or only the part not from gear (`/realscore diag`).
+- Whether scores look sensible across characters and specs (weight calibration).
+- Whether Forever rescaled item levels (GearScore range).

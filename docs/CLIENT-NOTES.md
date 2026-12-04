@@ -1,0 +1,55 @@
+# WoW Forever client notes
+
+Facts about the World of Warcraft: Forever client that RealScore depends on. Most were learned in game or from a working Forever addon (ForeverDungeonJournal), and several differ from what Classic Era documentation says. "Confirmed" means tested in game.
+
+## The client
+
+- **Interface number 16001** (WoW Forever 1.60.1). With a Classic Era number such as 11507 the addon list shows RealScore as "Incompatible". After a patch, check it with `/dump (select(4, GetBuildInfo()))` and update `## Interface:` in `RealScore.toc`. Confirmed.
+- Forever runs a **modern client with retail-style APIs** (`C_Item`, `C_Traits`, `C_ClassTalents`, `TooltipDataProcessor`, the `Settings` panel API), not the Classic Era 1.15 API.
+
+## Secret values
+
+Some API results can be "secret": `issecretvalue(value)` is true and the addon must not compare or inspect them (doing so can raise an error). `UnitGUID` and `UnitName` can be secret.
+
+- Check results with `ns.IsSecret` / `ns.Num`, and booleans with `ns.IsTrue` / `ns.IsFalse` instead of `== true`.
+- Wrap API calls in `ns.Call` (pcall), since functions can be missing or fail.
+- Register events through `ns:RegisterEventIfValid`; registering an event the client doesn't know raises an error.
+
+## Specs and talents
+
+- `C_SpecializationInfo` reports **one class-wide spec**, e.g. ID 1489 "Shaman". It says nothing about Elemental vs Enhancement. Confirmed.
+- Talents are a **`C_Traits` tree, one per class**, with the three classic talent trees as its groups (`C_Traits.GetGroupDisplayInfoByTreeID`). The group order matches the game's talent window (confirmed for Shaman). RealScore's spec is the group with the most points spent.
+- Your own talents: the config from `C_ClassTalents.GetActiveConfigID()` (follows dual spec).
+- An inspected player's talents: config `Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID` (-1), after `INSPECT_READY`. Confirmed on a Protection Paladin.
+- The old talent API (`GetTalentTabInfo`, `GetNumTalentTabs`, `GetTalentInfo`) **does not exist**.
+- One talent change fires several events (`TRAIT_CONFIG_UPDATED`, `ACTIVE_COMBAT_CONFIG_CHANGED`, …), so RealScore combines them into one check.
+
+## Items and stats
+
+- `C_Item.GetItemStats(link)` works and returns locale-independent keys, including Classic "Equip:" stats such as `ITEM_MOD_SPELL_HEALING_DONE_SHORT`. It ignores enchants.
+- **Percent stats come back in tenths of a percent**: gloves with "+1.5% hit" return 15. Confirmed.
+- Item data may not be cached yet: `C_Item.GetItemInfo` returns nothing until it is. Request it with `C_Item.RequestLoadItemDataByID` and try again.
+- After an inspect, `GetInventoryItemLink(unit, slot)` can return nil for a while even though `GetInventoryItemID` already has the item. Those items count as "still loading", not empty. Confirmed (a geared Protection Paladin first scored 65).
+
+## Hit
+
+- **Hit is normalized**: one stat for melee, ranged and spells, on gear and from talents. A talent described for spells counts for melee hit on the character sheet. There is no separate spell hit. Confirmed.
+- The exception is gear whose hit is "for ranged attacks only".
+- Hit caps: **8% melee and ranged, 17% spells**. Confirmed.
+- The character sheet's hit includes talents: 6.6% from gear + 2% from Tidal Focus showed as 8.6%. Confirmed.
+
+## Inspecting
+
+- `NotifyInspect(unit)` → `INSPECT_READY(guid)`. The inspect data is shared with the game's inspect window and other addons.
+- The inspect window opens in its own `INSPECT_READY` handler, which runs after RealScore's. Calling `ClearInspectPlayer` in RealScore's handler left the window with empty gear slots. Confirmed and fixed (see [ARCHITECTURE.md](ARCHITECTURE.md#inspecting-other-players)).
+
+## UI
+
+- The character model is `CharacterModelScene` on newer clients, `CharacterModelFrame` on older ones.
+- Tooltips: `TooltipDataProcessor.AddTooltipPostCall` with `Enum.TooltipDataType.Unit` / `.Item`; `OnTooltipSetUnit` / `OnTooltipSetItem` as a fallback.
+- Settings: `Settings.RegisterCanvasLayoutCategory` + `Settings.RegisterAddOnCategory`, with `InterfaceOptions_AddCategory` as a fallback.
+- Addon messages: `C_ChatInfo.RegisterAddonMessagePrefix` / `C_ChatInfo.SendAddonMessage`, `CHAT_MSG_ADDON`.
+
+## Reference addon
+
+`docs/sample_addons/ForeverDungeonJournal` is a popular, working Forever addon kept for reference (not part of this repository; the folder is in `.gitignore`). Useful files: `Systems/CharacterSnapshot.lua` (talents through `C_Traits`), `Systems/VersionCheck.lua` (addon messages), `Systems/OptionsPanel.lua` (settings page), `Systems/ItemCharges.lua` (tooltip post-calls).

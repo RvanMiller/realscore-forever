@@ -1,0 +1,122 @@
+# Architecture
+
+How RealScore is put together: what each file does, how data flows from the game to the screen, and the design decisions that aren't obvious from the code.
+
+For the scoring formulas see [SCORING.md](SCORING.md). For the WoW Forever API facts the code relies on see [CLIENT-NOTES.md](CLIENT-NOTES.md).
+
+## Load order and layers
+
+Files load in the order `RealScore.toc` lists them. Every file gets the shared namespace table with `local _, ns = ...`; nothing is global except `RealScoreDB` (saved variables) and the slash command.
+
+| Layer | Files | Role |
+|---|---|---|
+| Core | `Core.lua`, `Localization.lua` | Namespace, event dispatch, internal messages, saved-variable defaults, safe API helpers, `ns.L` text table |
+| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua` | Static tables: stat keys and labels, weights per class and tree, Gear Rank roles and milestones |
+| Systems | `Systems/*.lua` | Reading the game (gear, talents, inspects) and calculating scores; no UI |
+| UI | `UI/*.lua` | Character sheet, tooltips, settings page |
+| Commands | `Commands.lua` | `/realscore` (`/rscore`) |
+
+The Data files hold numbers that are expected to change with tuning; the Systems files shouldn't need to change when a weight or a target does.
+
+## Modules
+
+| File | Responsibility |
+|---|---|
+| `Core.lua` | `ns.Call` (pcall wrapper), `ns.IsSecret` / `ns.Num` / `ns.IsTrue` / `ns.IsFalse` (secret-value guards), `ns.Retry`, `ns:On` / `ns:Fire` (internal messages), `ns.AddTooltipPostCall`, `ns:RegisterEventIfValid`, `ns:Print` / `ns:Debug`, saved-variable defaults |
+| `Localization.lua` | `ns.L["English text"]`; missing keys fall back to the English text |
+| `Data/Stats.lua` | Game stat keys → RealScore stat names (`STR`, `HIT`, `RANGED_HIT`, `SP`, …), display labels, which stats are percentages |
+| `Data/Weights.lua` | `ns.TREE_NAMES` and `ns.Weights[CLASS][tree][STAT]` for all 27 class/tree combinations |
+| `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Gear Rank) |
+| `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
+| `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
+| `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats; waits for items that aren't cached yet |
+| `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
+| `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
+| `Systems/Rank.lua` | Gear Rank: milestone targets (defaults + user overrides), totals, stars |
+| `Systems/GearScore.lua` | Traditional GearScore (item level based) |
+| `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
+| `Systems/Share.lua` | Sends and receives scores between RealScore users |
+| `UI/CharacterSheet.lua` | Score, stars and GearScore at the bottom-left of the character model, breakdown on hover |
+| `UI/UnitTooltip.lua` | Scores in player tooltips; inspects on mouseover |
+| `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear |
+| `UI/Options.lua` | Settings page (Options → AddOns → RealScore) |
+
+## Data flow
+
+Everything about a character goes through one function, `ns:GetUnitScore(unit, treeOverride, callback)` in `Systems/Score.lua`:
+
+```
+another player:  ns:InspectUnit ──► INSPECT_READY ─┐
+yourself:        (no inspect) ─────────────────────┤
+                                                   ▼
+                     ns:ScanGearWhenReady   gear and item stats
+                     ns:GetUnitSpec         talent trees → spec
+                     ns:GetTalentBonuses    hit/defense from talents
+                     ns:DoneInspecting      (others only: release the inspect)
+                                                   ▼
+                     ns.GetWeights + ns.ScoreGear  → RealScore
+                     ns.ScanGearScore              → GearScore
+                     ns.GearRank                   → Gear Rank (stars)
+                                                   ▼
+          callback({ unit, spec, scan, weights, score, gearScore, rank, talents })
+```
+
+Anything that needs the inspect data (gear links, the inspect talent config) must be read before `ns:DoneInspecting()`.
+
+Who calls it:
+
+- `Systems/Player.lua` scores you shortly after login and after gear or talent changes, stores the result in `ns.playerResult`, and fires `PLAYER_SCORE_UPDATED`.
+- `UI/UnitTooltip.lua` scores other players on mouseover; results go into `ns.scoreCache`.
+- `Commands.lua` (`score`, `rank`) prints a result.
+
+The displays read `ns.playerResult`, `ns.scoreCache` and `ns.sharedScores`; they never scan gear themselves (except the item tooltip, which scores the single item it shows).
+
+## Internal messages
+
+Modules talk through `ns:On(name, fn)` / `ns:Fire(name, ...)` instead of calling each other's UI. Listeners run under `pcall`, so one broken listener can't stop the others.
+
+| Message | Fired when | Main listeners |
+|---|---|---|
+| `LOGIN` | `PLAYER_LOGIN` (saved variables are ready) | Player, Share, Options |
+| `PLAYER_CHANGED` (reason) | Your gear (`"gear"`) or talents (`"spec"`) changed | Player |
+| `PLAYER_SCORE_UPDATED` (result) | `ns.playerResult` was recalculated | CharacterSheet, Share, Options |
+| `SETTINGS_CHANGED` | A setting, weight or target changed | CharacterSheet, Share, Options |
+
+Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event frame dispatches to it. Register events that might not exist on this client with `ns:RegisterEventIfValid`.
+
+## Saved variables
+
+`RealScoreDB` (account-wide):
+
+| Key | Meaning |
+|---|---|
+| `showCharacterScore`, `showUnitTooltip`, `tooltipInspect`, `showItemTooltip`, `showGearRank`, `showGearScore`, `shareScores`, `debug` | Settings (defaults in `Core.lua`) |
+| `weightOverrides[CLASS][tree][STAT]` | Your own stat weights, merged over `Data/Weights.lua` |
+| `milestoneTargets[CLASS][tree][id]` | Your own Gear Rank targets, merged over `Data/Ranks.lua` |
+
+New settings need a default in `Core.lua`; missing keys are filled in at `ADDON_LOADED`.
+
+## Inspecting other players
+
+Inspect data (`NotifyInspect` → `INSPECT_READY`) is shared by the game's inspect window and every addon, so `Systems/Inspect.lua` is careful with it:
+
+- One RealScore inspect at a time, busy from the request until `ns:DoneInspecting()`. The server gets 4 s to answer.
+- A hook on `NotifyInspect` spots inspects started by the inspect window or other addons. RealScore then cancels its own, throws away a result it was still reading, and leaves automatic inspects alone for 10 s.
+- `ClearInspectPlayer` only runs if the latest inspect was RealScore's and the inspect window is closed, and only one frame later. The window opens in its own `INSPECT_READY` handler, which runs after RealScore's; clearing first left it with empty gear slots.
+- Mouseover inspects (`UI/UnitTooltip.lua`): out of combat, at most one every 2 s, and a player is checked again after 10 minutes. A result is discarded if the mouseover moved to someone else meanwhile.
+- Results are cached for the session by GUID, or by name if the GUID is a secret value. Players whose GUID and name are both secret can't be cached.
+
+## Sharing scores
+
+`Systems/Share.lua` sends your own score to other RealScore users over the hidden addon message channel (prefix `RealScore`), to your guild and your group (party, raid or instance):
+
+- At login, when your score changes, and when someone joins your group. At most one message per channel every 15 s; a delayed message carries the latest score.
+- Message: `1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<stars or ->`. The stars field was added later and may be missing. Anything malformed is ignored.
+- Stored by sender name (`Ambiguate(sender, "none")`) in `ns.sharedScores`.
+- A shared score is whatever the other player's addon reports, so tooltips label it "shared", and a score from an inspect always takes its place.
+
+Changing the message format: keep old messages readable, or bump the protocol number so older versions ignore the new ones.
+
+## Localization
+
+UI text (tooltips, character sheet, settings) goes through `ns.L`. Stat names use the game's own translated strings where they exist, and talent tree names come from the game. Chat command output stays English. To add a language, add a block for its locale in `Localization.lua`.

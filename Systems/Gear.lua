@@ -5,7 +5,7 @@
 local _, ns = ...
 
 -- Equipment slots that count toward the score (shirt 4 and tabard 19 excluded).
--- Labels are English for now; localization is planned for Phase 6.
+-- Labels are English: they only appear in chat command output, which stays English.
 ns.GEAR_SLOTS = {
     { id = 1,  label = "Head" },
     { id = 2,  label = "Neck" },
