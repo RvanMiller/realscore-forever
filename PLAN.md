@@ -4,26 +4,31 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 
 ## Phase 0: Project shell (done)
 - `RealScore.toc`: addon manifest, SavedVariables `RealScoreDB`
-- `Core.lua`: namespace, event dispatch, saved-variable defaults, `/realscore` (`/rscore`) commands
-- `Data/Weights.lua`: empty weight tables keyed by spec ID
+- `Core.lua`: namespace, event dispatch, saved-variable defaults, safe API helpers (`ns.Call`, `ns.IsSecret`, `ns.Retry`)
+- `Data/Weights.lua`: empty weight tables keyed by class and talent tree (1-3)
 - `## Interface: 16001` (WoW Forever 1.60.1, taken from the ForeverDungeonJournal sample)
 
 ### Client API notes (learned from `docs/sample_addons/ForeverDungeonJournal`)
 - WoW Forever runs on a modern client with retail-style APIs, not the Classic Era 1.15 API.
-- Specs come from `C_SpecializationInfo.GetSpecialization()` → `GetSpecializationInfo(index)` and use retail spec IDs (Druid has 4 specs: 102-105).
+- **Specs:** `C_SpecializationInfo` reports only one class-wide spec (Shaman = ID 1489, tested in game). Talents are a `C_Traits` tree, one per class, with the three classic trees as its groups (`GetGroupDisplayInfoByTreeID`). RealScore's spec = the group with the most points spent (method from the sample's `CharacterSnapshot.lua`).
 - The old talent API (`GetTalentTabInfo`, `GetNumTalentTabs`, `GetTalentInfo`) **does not exist**.
 - `C_Item.GetItemStats` works and returns locale-independent keys, including Classic "Equip:" stats such as `ITEM_MOD_SPELL_HEALING_DONE_SHORT`.
+- **Percent stats come back in tenths of a percent:** gloves with "+1.5% hit" return 15 (tested in game). Weights for % stats (hit, crit, ...) are therefore per 0.1%.
 - Some values can be "secret" (`issecretvalue(v)`). Guard API results and wrap calls in `pcall`, as the sample does.
 
-## Phase 1: Read the player's own gear and spec
-- Loop over equipment slots 1-19 (skip shirt and tabard), get links with `GetInventoryItemLink("player", slot)`
-- Get each item's stats with `C_Item.GetItemStats` and sum them (it may return empty until the item data is cached)
-- Detect the spec ID with `C_SpecializationInfo` (dual spec: re-score on `PLAYER_SPECIALIZATION_CHANGED` or the equivalent event)
-- Debug command `/realscore stats` that prints the stat totals and the detected spec
-- **Still to check:** whether hit %, crit %, defense and MP5 all come back from `GetItemStats` (healing and spell damage are confirmed by the sample). Fall back to scanning the tooltip only where they don't.
+## Phase 1: Read the player's own gear and spec (done)
+- `Systems/Gear.lua`: scans equipment slots 1-18 (skips shirt and tabard) and sums `C_Item.GetItemStats`. Items not cached yet are requested from the server and retried for up to ~5 s.
+- `Systems/Spec.lua`: adds up talent points per tree from `C_Traits` and picks the tree with the most. Listens for talent and dual-spec changes (`TRAIT_CONFIG_UPDATED`, `ACTIVE_COMBAT_CONFIG_CHANGED`, ...), registering only events the client has.
+- `Data/Stats.lua`: stat display order and localized labels
+- `Commands.lua`: `/realscore stats`, `/realscore stats items`, `/realscore item <link>`
+- Hook for later phases: `ns:OnPlayerChanged(reason)` is called when gear or spec changes ("gear" / "spec")
+- **Tested in game (Shaman):** tree names, point counts and tree order are correct; gear and talent changes are detected (several talent events at once are combined into one check that reports only real changes).
+- Known limits, handled in Phase 2: enchants are not included (`GetItemStats` ignores them), and the weapon DPS total adds main hand, off hand and ranged together.
+- Gear stats are not character-sheet totals. The sheet also counts base stats, Agility→armor, talents (e.g. Shaman Toughness), buffs and enchants. RealScore rates gear, so it uses item stats only.
 
 ## Phase 2: Stat weights and RealScore formula
-- Research weights for each spec (28 specs, keyed by spec ID) and fill in `Data/Weights.lua`
+- Research weights for each class/tree (27) and fill in `Data/Weights.lua`
+- Not yet checked in game: crit %, defense and MP5 items in `/realscore item` (hit % works)
 - Score = Σ(stat × weight), then scale to a readable number
 - Decide how to count weapon DPS, armor, set bonuses and enchants
 

@@ -6,4 +6,8 @@
 # Interface 16001 = WoW Forever 1.60.1. Check after patches with: /dump (select(4, GetBuildInfo()))
 
 Core.lua
+Data\Stats.lua
 Data\Weights.lua
+Systems\Spec.lua
+Systems\Gear.lua
+Commands.lua

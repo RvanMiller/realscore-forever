@@ -1,4 +1,4 @@
--- RealScore: core bootstrap (namespace, saved variables, events, slash commands)
+-- RealScore: core bootstrap (namespace, saved variables, events, safe API helpers)
 local ADDON_NAME, ns = ...
 
 local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
@@ -8,6 +8,51 @@ local defaults = {
     showGearScore = true, -- also show the traditional ilvl-based Gear Score
     debug = false,
 }
+
+-- ------------------------------------------------------------
+-- Safe API helpers
+-- WoW Forever runs a modern client: some API results can be "secret" values
+-- that addons must not inspect, and some legacy functions don't exist.
+-- ------------------------------------------------------------
+
+function ns.IsSecret(value)
+    return type(issecretvalue) == "function" and issecretvalue(value) or false
+end
+
+-- The value if it is a readable number, else nil.
+function ns.Num(value)
+    if type(value) == "number" and not ns.IsSecret(value) then return value end
+    return nil
+end
+
+local function PassResults(ok, ...)
+    if not ok then return nil end
+    return ...
+end
+
+-- Calls fn(...) if it exists; returns its results, or nil if it is missing or errors.
+-- Callers still check individual results with ns.IsSecret.
+function ns.Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    return PassResults(pcall(fn, ...))
+end
+
+-- Calls fn() every `interval` seconds until it returns true or `tries` runs out.
+-- fn receives `isLastTry` so it can finish with whatever it has.
+function ns.Retry(fn, tries, interval)
+    tries, interval = tries or 10, interval or 0.5
+    local attempt = 0
+    local function step()
+        attempt = attempt + 1
+        if fn(attempt >= tries) or attempt >= tries then return end
+        C_Timer.After(interval, step)
+    end
+    step()
+end
+
+-- ------------------------------------------------------------
+-- Output
+-- ------------------------------------------------------------
 
 function ns:Print(...)
     print("|cff33ff99RealScore|r:", ...)
@@ -19,13 +64,25 @@ function ns:Debug(...)
     end
 end
 
--- Event dispatch: any ns:EVENT_NAME(...) method handles that event.
+-- ------------------------------------------------------------
+-- Events: any ns:EVENT_NAME(...) method handles that event.
+-- ------------------------------------------------------------
+
 local frame = CreateFrame("Frame")
 ns.eventFrame = frame
 frame:SetScript("OnEvent", function(_, event, ...)
     local handler = ns[event]
     if handler then handler(ns, ...) end
 end)
+
+-- Registers an event only if this client knows it (unknown events raise an error).
+function ns:RegisterEventIfValid(event)
+    if C_EventUtils and C_EventUtils.IsEventValid and not C_EventUtils.IsEventValid(event) then
+        return false
+    end
+    return (pcall(frame.RegisterEvent, frame, event))
+end
+
 frame:RegisterEvent("ADDON_LOADED")
 frame:RegisterEvent("PLAYER_LOGIN")
 
@@ -40,35 +97,5 @@ function ns:ADDON_LOADED(name)
 end
 
 function ns:PLAYER_LOGIN()
-    self:Debug("v" .. self.version .. " loaded. Type /realscore for options.")
-end
-
--- Slash commands
-local commands = {
-    gs = function()
-        ns.db.showGearScore = not ns.db.showGearScore
-        ns:Print("Traditional Gear Score " .. (ns.db.showGearScore and "shown" or "hidden") .. ".")
-    end,
-    debug = function()
-        ns.db.debug = not ns.db.debug
-        ns:Print("Debug " .. (ns.db.debug and "on" or "off") .. ".")
-    end,
-    version = function()
-        ns:Print("Version " .. ns.version)
-    end,
-}
-
-local function PrintHelp()
-    ns:Print("Commands:")
-    print("  /realscore gs - toggle the traditional Gear Score")
-    print("  /realscore debug - toggle debug output")
-    print("  /realscore version - show the addon version")
-end
-
-SLASH_REALSCORE1 = "/realscore"
-SLASH_REALSCORE2 = "/rscore"
-SlashCmdList.REALSCORE = function(msg)
-    local cmd = strlower(strtrim(msg or ""))
-    local fn = commands[cmd]
-    if fn then fn() else PrintHelp() end
+    self:Debug("v" .. self.version .. " loaded. Type /realscore for commands.")
 end
