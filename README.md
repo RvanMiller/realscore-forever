@@ -24,8 +24,12 @@ Item level can mislead: a lower-level item with the right stats for your spec is
 
 ## Installation
 
+With the CurseForge app: search for RealScore under World of Warcraft, Forever. To try betas, set the addon's release type to Beta.
+
+By hand:
+
 1. Exit the game.
-2. Extract the release zip into your WoW Forever installation's `Interface\AddOns` folder, so that `Interface\AddOns\RealScore\RealScore.toc` exists.
+2. Download the zip from CurseForge or the GitHub releases page, and extract it into your WoW Forever installation's `Interface\AddOns` folder, so that `Interface\AddOns\RealScore\RealScore.toc` exists.
 3. Start the game, and check that RealScore is enabled in the AddOns list on the character select screen.
 
 Settings are saved account-wide in `WTF\Account\<account>\SavedVariables\RealScore.lua`.
@@ -49,6 +53,38 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore debug` | Debug messages in chat |
 | `/rscore diag` | Raw hit, defense and talent values, for checking Gear Rank |
 | `/rscore version` | The addon version |
+
+## Roadmap
+
+Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the open questions behind each item.
+
+**First release (0.1.0)**
+
+- [ ] Tune the stat weights on real characters across classes and specs. The current ones are rough Classic-era estimates.
+- [ ] Confirm the tank crit-immunity target in Forever. It is 440 defense for now: 300 base at level 60, plus 140.
+- [ ] Confirm the stat keys for crit, defense, MP5, Expertise and ranged-only hit.
+- [ ] Publish a beta on CurseForge, then the 0.1.0 release ([docs/RELEASING.md](docs/RELEASING.md)).
+
+**Gear Rank milestones**
+
+- [ ] Healers: healing power and MP5 thresholds, so healers get stars too.
+- [ ] Casters: spell damage thresholds after the hit cap.
+- [ ] Melee and tanks: the Expertise cap, once Forever's Expertise unit is known.
+- [ ] Tanks: an effective-health threshold (stamina and armor).
+- [ ] Feral Druids: separate cat (melee) and bear (tank) milestones. The tree counts as melee for now.
+
+**Scoring**
+
+- [ ] Count enchants. The game's item stats leave them out, so they need reading from the item's tooltip.
+- [ ] Count item set bonuses.
+- [ ] Make hit past the cap worth little or nothing in RealScore.
+- [ ] Item tooltips: compare an off-hand when you wear a two-hander, and skip items your class can't use.
+- [ ] Read talents in game languages other than English.
+
+**Later**
+
+- [ ] 1.0.0, once the weights are tuned and Gear Rank has all five milestones.
+- [ ] Also publish to Wago Addons and WoWInterface.
 
 ## Development
 
@@ -91,6 +127,8 @@ Data/                stat keys, weights, Gear Rank milestones (the numbers to tu
 Systems/             reading gear, talents and inspects; calculating scores; sharing
 UI/                  character sheet, tooltips, settings page
 docs/                developer documentation (not shipped in releases)
+.pkgmeta             packager settings: changelog, files left out of the zip
+.github/workflows/   release build
 ```
 
 Documentation:
@@ -98,27 +136,19 @@ Documentation:
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, data flow, internal messages, saved variables, inspecting and sharing
 - [docs/SCORING.md](docs/SCORING.md): how RealScore, Gear Rank and GearScore are calculated, and open questions
 - [docs/CLIENT-NOTES.md](docs/CLIENT-NOTES.md): WoW Forever API facts the code relies on
+- [docs/RELEASING.md](docs/RELEASING.md): publishing to CurseForge
 
 Tuning a weight or a target means editing `Data/Weights.lua` or `Data/Ranks.lua`. The in-game `/rscore weight` and `/rscore cap` commands are the quick way to try a value first.
 
 ## Releases
 
-Versions follow [semantic versioning](https://semver.org): `## Version:` in `RealScore.toc` is the single source, and the addon reads it at runtime (`/rscore version`). Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+RealScore is published on CurseForge for WoW Forever. Pushing a version tag builds the zip with the [BigWigsMods packager](https://github.com/BigWigsMods/packager) in GitHub Actions and uploads it to CurseForge and GitHub Releases.
 
-To make a release:
+- Versions follow [semantic versioning](https://semver.org), and the git tag is the version: `v0.2.0` uploads as a release, `v0.2.0-beta.1` as a beta, `v0.2.0-alpha.1` as an alpha. The packager writes the tag into the TOC's `## Version: @project-version@`; a development copy shows `dev`.
+- Changes are recorded in [CHANGELOG.md](CHANGELOG.md), which becomes the changelog on CurseForge.
+- In short: update the changelog, push `main`, test a build from Actions → Release → Run workflow, then `git tag -a v0.2.0 -m "RealScore 0.2.0"` and `git push origin v0.2.0`.
 
-1. Check the Interface number against the live game (`/dump (select(4, GetBuildInfo()))`) and update `## Interface:` if it changed.
-2. Set `## Version:` in `RealScore.toc`, and move the "Unreleased" entries in `CHANGELOG.md` under the new version and date.
-3. Commit, then tag: `git tag v0.1.0`.
-4. Build the zip from the tag:
-
-   ```
-   git archive --format=zip --prefix=RealScore/ -o RealScore-0.1.0.zip v0.1.0
-   ```
-
-   `.gitattributes` keeps `docs/` and the git files out of the zip, so it contains just the `RealScore` folder the game needs.
-5. Test the zip: extract it into a clean `Interface\AddOns` (with your development link removed) and log in.
-6. Publish the zip with the changelog entry. No distribution site is set up yet; GitHub Releases, CurseForge and Wago are the usual choices.
+[docs/RELEASING.md](docs/RELEASING.md) has the one-time setup (GitHub repository, CurseForge project, API token), the full checklist and what to do when a release goes wrong.
 
 ## License
 

@@ -2,7 +2,10 @@
 local ADDON_NAME, ns = ...
 
 local GetMetadata = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-ns.version = GetMetadata(ADDON_NAME, "Version") or "dev"
+-- The packager replaces @project-version@ in the TOC with the release tag;
+-- a development copy still has the placeholder.
+ns.version = GetMetadata(ADDON_NAME, "Version")
+if not ns.version or ns.version:find("@", 1, true) then ns.version = "dev" end
 
 local defaults = {
     showGearScore = true,      -- also show the traditional ilvl-based Gear Score

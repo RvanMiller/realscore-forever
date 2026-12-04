@@ -1,0 +1,10 @@
+# BigWigsMods packager settings: https://github.com/BigWigsMods/packager
+# Files starting with a dot (.github, .pkgmeta, .gitignore, ...) are always left out.
+package-as: RealScore
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+ignore:
+  - docs
