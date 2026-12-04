@@ -142,11 +142,39 @@ ns.SCORE_STAT_LABELS = {
     SP = "Spell damage", HEAL = "Healing",
     SP_ARCANE = "Arcane damage", SP_FIRE = "Fire damage", SP_FROST = "Frost damage",
     SP_HOLY = "Holy damage", SP_NATURE = "Nature damage", SP_SHADOW = "Shadow damage",
-    MP5 = "Mana per 5 sec", HIT = "Hit (0.1%)", CRIT = "Crit (0.1%)", HASTE = "Haste (0.1%)",
-    EXPERTISE = "Expertise", DEF = "Defense", DODGE = "Dodge (0.1%)", PARRY = "Parry (0.1%)",
-    BLOCK = "Block (0.1%)", BLOCK_VALUE = "Block value", HEALTH = "Health", MANA = "Mana",
+    MP5 = "Mana per 5 sec", HIT = "Hit", CRIT = "Crit", HASTE = "Haste",
+    EXPERTISE = "Expertise", DEF = "Defense", DODGE = "Dodge", PARRY = "Parry",
+    BLOCK = "Block", BLOCK_VALUE = "Block value", HEALTH = "Health", MANA = "Mana",
     MH_DPS = "Main-hand DPS", OH_DPS = "Off-hand DPS", RANGED_DPS = "Ranged DPS", RESIST = "Resistances",
 }
+
+-- The game's own (already translated) label for a RealScore stat, if it has one.
+local GAME_LABEL_KEYS = {
+    STR = "ITEM_MOD_STRENGTH_SHORT", AGI = "ITEM_MOD_AGILITY_SHORT", STA = "ITEM_MOD_STAMINA_SHORT",
+    INT = "ITEM_MOD_INTELLECT_SHORT", SPI = "ITEM_MOD_SPIRIT_SHORT", ARMOR = "RESISTANCE0_NAME",
+    AP = "ITEM_MOD_ATTACK_POWER_SHORT", RAP = "ITEM_MOD_RANGED_ATTACK_POWER_SHORT",
+    FERAL_AP = "ITEM_MOD_FERAL_ATTACK_POWER_SHORT", SP = "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT",
+    HEAL = "ITEM_MOD_SPELL_HEALING_DONE_SHORT", MP5 = "ITEM_MOD_MANA_REGENERATION_SHORT",
+    EXPERTISE = "ITEM_MOD_EXPERTISE_RATING_SHORT", DEF = "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT",
+    BLOCK_VALUE = "ITEM_MOD_BLOCK_VALUE_SHORT", HEALTH = "ITEM_MOD_HEALTH_SHORT", MANA = "ITEM_MOD_MANA_SHORT",
+}
+
+-- Stats reported in tenths of a percent.
+local PERCENT_STATS = { HIT = true, CRIT = true, HASTE = true, DODGE = true, PARRY = true, BLOCK = true }
+
+-- Display label for a RealScore stat name: the game's translated label where
+-- it has one, else ours (English unless translated in Localization.lua).
+function ns.ScoreStatLabel(name)
+    local label
+    local gameKey = GAME_LABEL_KEYS[name]
+    if gameKey then
+        label = ns.StatLabel(gameKey)
+        if label == gameKey then label = nil end -- the game has no such string
+    end
+    label = label or ns.L[ns.SCORE_STAT_LABELS[name] or name]
+    if PERCENT_STATS[name] then label = label .. " (0.1%)" end
+    return label
+end
 
 function ns.FormatNumber(value)
     if value == math.floor(value) then return tostring(value) end

@@ -10,6 +10,7 @@ local defaults = {
     showUnitTooltip = true,    -- scores in player tooltips
     tooltipInspect = true,     -- inspect players on mouseover to get their scores
     showItemTooltip = true,    -- item value and upgrade difference in item tooltips
+    shareScores = true,        -- send/receive scores with other RealScore users
     debug = false,
 }
 

@@ -26,10 +26,56 @@ function ns.ItemScoreStats(rawStats, slotID)
     return stats, unmapped
 end
 
--- The weight table for a spec from ns:GetPlayerSpec(), or nil.
+-- ------------------------------------------------------------
+-- Weights: the defaults (Data/Weights.lua) with the user's own values
+-- (RealScoreDB.weightOverrides[CLASS][tree][STAT]) on top.
+-- ------------------------------------------------------------
+
+local mergedWeights = {} -- [CLASS .. tree] = merged table
+
+-- The user's weight overrides for a class/tree, or nil. create = make the table.
+function ns.GetWeightOverrides(class, tree, create)
+    local all = ns.db.weightOverrides
+    if not all then
+        if not create then return nil end
+        all = {}
+        ns.db.weightOverrides = all
+    end
+    if not all[class] then
+        if not create then return nil end
+        all[class] = {}
+    end
+    if not all[class][tree] then
+        if not create then return nil end
+        all[class][tree] = {}
+    end
+    return all[class][tree]
+end
+
+-- Call after changing overrides: rebuilds weights and rescores.
+function ns.WeightsChanged()
+    wipe(mergedWeights)
+    wipe(ns.scoreCache) -- others' cached scores used the old weights
+    ns:RefreshPlayerScore()
+    ns:Fire("SETTINGS_CHANGED")
+end
+
+-- The weight table for a spec from ns:GetUnitSpec(), or nil.
 function ns.GetWeights(spec)
     local classWeights = spec and spec.tree and ns.Weights[spec.class]
-    return classWeights and classWeights[spec.tree]
+    local defaults = classWeights and classWeights[spec.tree]
+    if not defaults then return nil end
+    local overrides = ns.GetWeightOverrides(spec.class, spec.tree)
+    if not overrides or not next(overrides) then return defaults end
+
+    local cacheKey = spec.class .. spec.tree
+    if not mergedWeights[cacheKey] then
+        local merged = {}
+        for stat, weight in pairs(defaults) do merged[stat] = weight end
+        for stat, weight in pairs(overrides) do merged[stat] = weight end
+        mergedWeights[cacheKey] = merged
+    end
+    return mergedWeights[cacheKey]
 end
 
 -- RealScore stats of one item, ready to weigh (applies the healer rule).
@@ -91,14 +137,19 @@ local function Readable(value)
     return type(value) == "string" and not ns.IsSecret(value) and value ~= "" and value or nil
 end
 
--- A stable key for a player unit, or nil if it can't be read.
-function ns.UnitKey(unit)
-    local guid = Readable(ns.Call(UnitGUID, unit))
-    if guid then return guid end
+-- A unit's name as "Name", or "Name-Realm" for another realm: the same form
+-- as Ambiguate(sender, "none") gives for addon message senders. nil if hidden.
+function ns.UnitNameKey(unit)
     local name, realm = ns.Call(UnitName, unit)
     name = Readable(name)
     if not name then return nil end
-    return name .. "-" .. (Readable(realm) or "")
+    realm = Readable(realm)
+    return realm and (name .. "-" .. realm) or name
+end
+
+-- A stable key for a player unit, or nil if it can't be read.
+function ns.UnitKey(unit)
+    return Readable(ns.Call(UnitGUID, unit)) or ns.UnitNameKey(unit)
 end
 
 -- The cached entry for a unit, or nil: { realScore, gearScore, specName, class, time }

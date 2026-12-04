@@ -1,6 +1,7 @@
 -- RealScore: shows the player's RealScore and Gear Score on the character
 -- sheet (bottom-left of the character model). Hovering shows the breakdown.
 local _, ns = ...
+local L = ns.L
 
 local BREAKDOWN_LINES = 6 -- stats listed in the hover breakdown
 
@@ -8,7 +9,7 @@ local frame
 
 local function SpecName(spec)
     if not spec or not spec.tree then return nil end
-    return (spec.name or ("Tree " .. spec.tree))
+    return (spec.name or (L["Tree"] .. " " .. spec.tree))
 end
 
 local function ShowBreakdown(owner)
@@ -25,17 +26,17 @@ local function ShowBreakdown(owner)
         table.sort(names, function(a, b) return score.points[a] > score.points[b] end)
         for i = 1, math.min(#names, BREAKDOWN_LINES) do
             local name = names[i]
-            GameTooltip:AddDoubleLine("  " .. (ns.SCORE_STAT_LABELS[name] or name),
+            GameTooltip:AddDoubleLine("  " .. ns.ScoreStatLabel(name),
                 math.floor(score.points[name] + 0.5), 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
         end
     else
-        GameTooltip:AddLine("No spec detected: spend talent points.", 1, 0.5, 0)
+        GameTooltip:AddLine(L["No spec detected: spend talent points."], 1, 0.5, 0)
     end
 
     if ns.db.showGearScore then
-        GameTooltip:AddDoubleLine("Gear Score (item level)", result.gearScore, 1, 1, 1, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(L["GearScore (item level)"], result.gearScore, 1, 1, 1, 1, 0.82, 0)
     end
-    GameTooltip:AddLine("/realscore score for the full breakdown", 0.5, 0.5, 0.5)
+    GameTooltip:AddLine(L["/realscore score for the full breakdown"], 0.5, 0.5, 0.5)
     GameTooltip:Show()
 end
 

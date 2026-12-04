@@ -1,17 +1,23 @@
 -- RealScore: adds RealScore and Gear Score to player tooltips.
--- Your own score comes from ns.playerResult. Other players need an inspect:
--- on mouseover RealScore inspects them (out of combat, at most one request
--- every INSPECT_INTERVAL seconds) and keeps the result for this session.
+-- Your own score comes from ns.playerResult. Other players' come from an
+-- inspect (on mouseover: out of combat, at most one request every
+-- INSPECT_INTERVAL seconds, kept for this session) or, for RealScore users,
+-- from the score their addon shared (Systems/Share.lua). An inspected score
+-- is preferred; a fresh shared score saves the inspect.
 local _, ns = ...
+local L = ns.L
 
 local INSPECT_INTERVAL = 2      -- seconds between automatic inspects
-local REFRESH_AFTER = 10 * 60   -- re-inspect cached players after this many seconds
+local REFRESH_AFTER = 10 * 60   -- re-check players after this many seconds
 
 local lastInspect = 0
 
-local function AddLines(tooltip, realScore, specName, gearScore)
+local function AddLines(tooltip, realScore, specName, gearScore, shared)
     if realScore then
-        local label = "RealScore" .. (specName and (" (" .. specName .. ")") or "")
+        local details = {}
+        if specName then details[#details + 1] = specName end
+        if shared then details[#details + 1] = L["shared"] end
+        local label = "RealScore" .. (#details > 0 and (" (" .. table.concat(details, ", ") .. ")") or "")
         tooltip:AddDoubleLine(label, realScore, 1, 0.82, 0, 1, 1, 1)
     end
     if ns.db.showGearScore and gearScore then
@@ -69,10 +75,14 @@ local function OnUnitTooltip(tooltip)
     local key = ns.UnitKey(unit)
     if not key then return end -- name and GUID hidden: can't tell who this is
     local entry = ns.scoreCache[key]
+    local shared = not entry and ns.GetSharedScore(unit) or nil
     if entry then
         AddLines(tooltip, entry.realScore, entry.specName, entry.gearScore)
+    elseif shared then
+        AddLines(tooltip, shared.realScore, shared.specName, shared.gearScore, true)
     end
-    if (not entry or GetTime() - entry.time > REFRESH_AFTER) and CanAutoInspect(unit) then
+    local newest = entry or shared
+    if (not newest or GetTime() - newest.time > REFRESH_AFTER) and CanAutoInspect(unit) then
         InspectForTooltip(unit, key)
     end
 end

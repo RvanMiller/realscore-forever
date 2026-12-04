@@ -63,15 +63,27 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
 - `/realscore toggle sheet|players|inspect|items` turns each display on or off
 - Not handled yet: an off-hand item while wearing a 2H; items your class can't wear still get a score.
 
-## Phase 5: Other players (inspect) (mostly done)
+## Phase 5: Other players (built; sharing needs in-game testing)
 - `Systems/Inspect.lua`: `NotifyInspect` → `INSPECT_READY` (4 s timeout, one inspect at a time), then `ClearInspectPlayer`, skipped if the game's inspect window is open
 - Other players' talents come from the inspect trait config (`INSPECT_TRAIT_CONFIG_ID`, -1). Works in game (tested on a Protection Paladin).
 - `/realscore score target [1-3] [items]`; `/realscore score 1-3` scores your own gear as another tree
 - Session cache (`ns.scoreCache`), keyed by GUID, or by name if the GUID is secret. Players whose GUID and name are both secret can't be cached or shown in tooltips.
 - Inspecting on mouseover: out of combat, inspect window closed, at most every 2 s, re-checked after 10 min. A result is discarded if the mouseover/target switched to another player while it was loading.
-- Optional: share scores between RealScore users over an addon message channel
+- `Systems/Share.lua`: RealScore users share their own score over the addon message channel (prefix `RealScore`), with group and guild:
+  - Sent at login, when the score changes, and when the group grows. At most once per 15 s per channel; the latest score is sent when the wait ends.
+  - Message `1:<CLASS>:<tree>:<RealScore or ->:<GearScore>`, parsed strictly; anything malformed is ignored
+  - Stored by sender name (`Ambiguate(sender, "none")`, matched with `ns.UnitNameKey`)
+  - Tooltips label it "shared". An inspected score takes its place, and a fresh shared score saves the mouseover inspect.
+  - Unverified by nature: the other player's addon reports it
+  - Setting `shareScores` (`/realscore toggle share`)
 
-## Phase 6: Options and polish
-- Settings panel (Interface → AddOns) for the slash command toggles
-- Let users override stat weights
-- Localization of display strings
+## Phase 6: Options and polish (built, needs in-game testing)
+- `UI/Options.lua`: page under Options → AddOns → RealScore (`/realscore options`). It has checkboxes for every setting, the current spec with a count of your own weights, and a button to reset them.
+- Weight overrides: saved in `RealScoreDB.weightOverrides[CLASS][tree][STAT]` and merged over the defaults.
+  - `/realscore weights [1-3]` lists them, with your own values in green and the default shown next to each
+  - `/realscore weight [1-3] <STAT> <value|reset>` and `/realscore weight [1-3] reset`
+  - Changing weights rescores you and clears the cache of other players' scores
+- Localization: `Localization.lua` (`ns.L["English text"]`, which falls back to English). UI text (tooltips, character sheet, settings) goes through it.
+  - Stat names use the game's own translated strings where they exist; talent tree names come from the game for inspected and own talents
+  - Chat command output stays English
+  - No translations added yet: add a block per locale in `Localization.lua`

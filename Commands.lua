@@ -63,9 +63,7 @@ local function CmdStats(args)
     end)
 end
 
-local function ScoreStatLabel(name)
-    return ns.SCORE_STAT_LABELS[name] or name
-end
+local ScoreStatLabel = ns.ScoreStatLabel
 
 -- A unit's name for display, or the unit token if the name is hidden (secret).
 local function UnitLabel(unit)
@@ -213,8 +211,9 @@ local TOGGLES = {
     players = { key = "showUnitTooltip", label = "Scores in player tooltips" },
     inspect = { key = "tooltipInspect", label = "Inspecting players on mouseover" },
     items = { key = "showItemTooltip", label = "Scores in item tooltips" },
+    share = { key = "shareScores", label = "Sharing scores with other RealScore users" },
 }
-local TOGGLE_ORDER = { "sheet", "players", "inspect", "items" }
+local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share" }
 
 local function CmdToggle(args)
     local toggle = TOGGLES[args:lower()]
@@ -234,6 +233,103 @@ end
 local function CmdDebug()
     ns.db.debug = not ns.db.debug
     ns:Print("Debug " .. (ns.db.debug and "on" or "off") .. ".")
+    ns:Fire("SETTINGS_CHANGED")
+end
+
+-- ------------------------------------------------------------
+-- Stat weights: /realscore weights [1-3], /realscore weight [1-3] <STAT> <value|reset>
+-- Without a tree number they apply to your current spec.
+-- ------------------------------------------------------------
+
+-- Reads an optional leading tree number. Returns class, tree, rest of args
+-- (or nil and an error message).
+local function WeightTarget(args)
+    local _, class = UnitClass("player")
+    local treeWord, rest = args:match("^([1-3])%s*(.-)$")
+    local tree = tonumber(treeWord)
+    if not tree then
+        tree = ns:GetPlayerSpec().tree
+        rest = args
+    end
+    if not tree then
+        return nil, nil, "No spec detected. Add a tree number, e.g. /realscore weights 1"
+    end
+    if not (ns.Weights[class] and ns.Weights[class][tree]) then
+        return nil, nil, "No weights for " .. tostring(class) .. " tree " .. tree .. "."
+    end
+    return class, tree, rest
+end
+
+local function TreeLabel(class, tree)
+    local names = ns.TREE_NAMES[class]
+    return (names and names[tree] or ("tree " .. tree)) .. " " .. class
+end
+
+local function CmdWeights(args)
+    local class, tree, rest = WeightTarget(args)
+    if not class then return ns:Print(rest) end
+    local defaults = ns.Weights[class][tree]
+    local overrides = ns.GetWeightOverrides(class, tree) or {}
+    local weights = ns.GetWeights({ class = class, tree = tree })
+
+    ns:Print("Stat weights for " .. TreeLabel(class, tree) .. " (|cff00ff00green|r = your own value):")
+    local names = {}
+    for name, weight in pairs(weights) do
+        if weight ~= 0 or overrides[name] then names[#names + 1] = name end
+    end
+    table.sort(names, function(a, b)
+        if weights[a] ~= weights[b] then return weights[a] > weights[b] end
+        return a < b
+    end)
+    for _, name in ipairs(names) do
+        local line = "  " .. name .. " - " .. ns.ScoreStatLabel(name) .. ": "
+        if overrides[name] then
+            line = line .. "|cff00ff00" .. tostring(weights[name]) .. "|r |cff999999(default "
+                .. tostring(defaults[name] or 0) .. ")|r"
+        else
+            line = line .. tostring(weights[name])
+        end
+        print(line)
+    end
+    print("  Change one with /realscore weight <STAT> <value>, e.g. /realscore weight HIT 1.6")
+end
+
+local function CmdWeight(args)
+    local class, tree, rest = WeightTarget(args)
+    if not class then return ns:Print(rest) end
+    local stat, value = rest:match("^(%S+)%s*(%S*)$")
+    stat = stat and stat:upper()
+
+    if stat == "RESET" then
+        local overrides = ns.GetWeightOverrides(class, tree)
+        if overrides then wipe(overrides) end
+        ns.WeightsChanged()
+        return ns:Print("All your weights for " .. TreeLabel(class, tree) .. " are back to the defaults.")
+    end
+    if not stat or not ns.SCORE_STAT_LABELS[stat] or value == "" then
+        ns:Print("Usage: /realscore weight [1-3] <STAT> <value|reset>, or /realscore weight [1-3] reset")
+        print("  STAT is a name from /realscore weights, e.g. STR, AGI, SP, HEAL, HIT, CRIT, MH_DPS")
+        return
+    end
+
+    if value:lower() == "reset" then
+        local overrides = ns.GetWeightOverrides(class, tree)
+        if overrides then overrides[stat] = nil end
+        ns.WeightsChanged()
+        return ns:Print(stat .. " for " .. TreeLabel(class, tree) .. " is back to the default ("
+            .. tostring(ns.Weights[class][tree][stat] or 0) .. ").")
+    end
+    local number = tonumber(value)
+    if not number or number < 0 or number > 100 then
+        return ns:Print("The weight must be a number from 0 to 100.")
+    end
+    ns.GetWeightOverrides(class, tree, true)[stat] = number
+    ns.WeightsChanged()
+    ns:Print(stat .. " for " .. TreeLabel(class, tree) .. " set to " .. tostring(number) .. ".")
+end
+
+local function CmdOptions()
+    ns.OpenOptions()
 end
 
 local function CmdVersion()
@@ -246,6 +342,9 @@ local commands = {
     item = CmdItem,
     gs = CmdGearScore,
     toggle = CmdToggle,
+    weights = CmdWeights,
+    weight = CmdWeight,
+    options = CmdOptions,
     debug = CmdDebug,
     version = CmdVersion,
 }
@@ -259,7 +358,10 @@ local function PrintHelp()
     print("  /realscore stats items - same, with each item's stats")
     print("  /realscore item <item link> - raw stats the game reports for an item")
     print("  /realscore gs - toggle the traditional Gear Score")
-    print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items)")
+    print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items, share)")
+    print("  /realscore weights [1-3] - stat weights for your spec (or a tree)")
+    print("  /realscore weight [1-3] <STAT> <value|reset> - set your own weight")
+    print("  /realscore options - open the settings page")
     print("  /realscore debug - toggle debug output")
     print("  /realscore version - show the addon version")
 end

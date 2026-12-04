@@ -6,6 +6,7 @@
 -- Not handled yet: an off-hand item while wearing a two-hander, and items
 -- your class can't use (they are still scored).
 local _, ns = ...
+local L = ns.L
 
 -- Equipment slots an item type goes in.
 local SLOTS_BY_EQUIP_LOC = {
@@ -64,7 +65,7 @@ local function OnItemTooltip(tooltip)
 
     local valueText = tostring(math.floor(value + 0.5))
     if isEquipped then
-        valueText = valueText .. " |cff999999(equipped)|r"
+        valueText = valueText .. " |cff999999(" .. L["equipped"] .. ")|r"
     else
         local diff = math.floor(value - replaced + 0.5)
         if diff > 0 then
