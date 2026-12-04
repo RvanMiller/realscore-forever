@@ -111,6 +111,13 @@ local function CmdScore(args)
             return
         end
         local score, spec, scan, weights = result.score, result.spec, result.scan, result.weights
+        local showGearScore = ns.db.showGearScore
+        local function PrintGearScore()
+            if showGearScore then
+                ns:Print(who .. ": Gear Score |cffffd100" .. result.gearScore .. "|r (item level based)")
+            end
+        end
+
         if scan.pending > 0 then
             ns:Print("|cffff8000" .. scan.pending .. " items not loaded yet; the score may be low. Try again.|r")
         end
@@ -121,20 +128,22 @@ local function CmdScore(args)
             else
                 ns:Print(who .. ": no spec (no talent points spent, or two trees tied). Add a tree number to score anyway.")
             end
-            return
+            return PrintGearScore()
         end
         local specName = (spec.name or ("tree " .. spec.tree)) .. " " .. tostring(spec.class)
         if spec.overridden then specName = specName .. ", chosen tree" end
         if not score then
             ns:Print("No weights for " .. specName .. " (tree " .. spec.tree .. ").")
-            return
+            return PrintGearScore()
         end
 
         ns:Print(who .. ": RealScore |cffffd100" .. score.total .. "|r (" .. specName .. ", "
             .. #scan.items .. " items)")
+        PrintGearScore()
         if showItems then
             for _, item in ipairs(scan.items) do
-                print("  " .. item.label .. ": " .. item.link)
+                local gs = showGearScore and ("  |cff999999GS " .. item.gearScore .. "|r") or ""
+                print("  " .. item.label .. ": " .. item.link .. gs)
             end
         end
 

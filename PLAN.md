@@ -44,9 +44,15 @@ Target client: **World of Warcraft: Forever** (Classic-based, level 60, 9 classe
   - Crit %, defense, MP5 and Expertise items in `/realscore item`, and what unit Expertise uses.
   - Do the scores look sensible across different characters and specs?
 
-## Phase 3: Traditional Gear Score
-- ilvl/rarity-based formula (adapt a known Classic Gear Score formula)
-- Shown or hidden by the `showGearScore` setting
+## Phase 3: Traditional Gear Score (built, needs in-game testing)
+- `Systems/GearScore.lua`: the GearScoreLite formula, per item: `floor((ilvl - A) / B * slotModifier * 1.8618 * qualityScale)`
+  - A, B by rarity, with a separate table for ilvl <= 120 (all of Classic)
+  - Slot modifiers: 2H 2.0; head/chest/legs/1H/shield 1.0; shoulder/waist/feet/hands 0.75; neck/wrist/rings/cloak/trinkets 0.5625; ranged 0.3164
+  - Grey/white items x0.005; legendary scored as epic x1.3
+  - Hunters: melee weapons x0.3164, ranged x5.3224
+  - Item level from `GetDetailedItemLevelInfo` when available
+- Shown in `/realscore score` (and per item with `items`) when `showGearScore` is on (`/realscore gs` toggles it)
+- Open question: WoW Forever item levels may differ from Classic's. If Forever rescaled them, the Gear Score range will differ from other Classic Gear Score addons.
 
 ## Phase 4: Display
 - Character sheet: RealScore (and Gear Score) on the paperdoll

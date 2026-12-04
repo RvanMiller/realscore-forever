@@ -63,8 +63,9 @@ end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
 -- inspecting them. treeOverride (1-3, optional) scores as that talent tree.
--- callback(result) with result = { unit, spec, scan, weights, score } or
--- { unit, error = "reason" }. score is nil if there is no spec or no weights.
+-- callback(result) with result = { unit, spec, scan, weights, score, gearScore }
+-- or { unit, error = "reason" }. score is nil if there is no spec or no weights;
+-- gearScore (traditional, item level based) is always set.
 function ns:GetUnitScore(unit, treeOverride, callback)
     local isPlayer = ns.IsPlayerUnit(unit)
     if isPlayer then unit = "player" end
@@ -76,7 +77,8 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             if treeOverride then ns.SetSpecTree(spec, treeOverride) end
             local weights = ns.GetWeights(spec)
             local score = weights and ns.ScoreGear(scan, weights) or nil
-            callback({ unit = unit, spec = spec, scan = scan, weights = weights, score = score })
+            local gearScore = ns.ScanGearScore(scan, spec.class)
+            callback({ unit = unit, spec = spec, scan = scan, weights = weights, score = score, gearScore = gearScore })
         end)
     end
 

@@ -12,4 +12,5 @@ Systems\Spec.lua
 Systems\Gear.lua
 Systems\Inspect.lua
 Systems\Score.lua
+Systems\GearScore.lua
 Commands.lua
