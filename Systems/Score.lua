@@ -67,8 +67,8 @@ function ns.WeightsChanged()
     ns:Fire("SETTINGS_CHANGED")
 end
 
--- The weight table for a spec from ns:GetUnitSpec(), or nil.
-function ns.GetWeights(spec)
+-- The defaults and the user's overrides for a spec, or nil.
+local function BaseWeights(spec)
     local classWeights = spec and spec.tree and ns.Weights[spec.class]
     local defaults = classWeights and classWeights[spec.tree]
     if not defaults then return nil end
@@ -83,6 +83,48 @@ function ns.GetWeights(spec)
         mergedWeights[cacheKey] = merged
     end
     return mergedWeights[cacheKey]
+end
+
+-- What learned talents ({ [name] = rank }, from ns:GetWeightTalents) add to a
+-- class's weights (ns.TALENT_WEIGHTS), sorted by talent name:
+--   { { name, rank, stat, add }, ... }   only talents that change something
+function ns.TalentWeightChanges(class, weights, learned)
+    local changes = {}
+    local defined = ns.TALENT_WEIGHTS[class]
+    if not (defined and learned) then return changes end
+    for name, rank in pairs(learned) do
+        local talent = defined[name]
+        local share = talent and talent.share[math.min(rank, #talent.share)]
+        local add = share and share * (weights[talent.to] or 0) or 0
+        if add > 0 then
+            changes[#changes + 1] = { name = name, rank = rank, stat = talent.from, add = add }
+        end
+    end
+    table.sort(changes, function(a, b) return a.name < b.name end)
+    return changes
+end
+
+-- The weight table for a spec from ns:GetUnitSpec(), or nil. learned
+-- (optional, from ns:GetWeightTalents) adds what those talents are worth.
+-- Returns weights, and the list from ns.TalentWeightChanges.
+function ns.GetWeights(spec, learned)
+    local base = BaseWeights(spec)
+    if not base then return nil end
+    local changes = ns.TalentWeightChanges(spec.class, base, learned)
+    if #changes == 0 then return base, changes end
+
+    local keyParts = { spec.class, spec.tree }
+    for _, change in ipairs(changes) do keyParts[#keyParts + 1] = change.name .. "=" .. change.rank end
+    local cacheKey = table.concat(keyParts, ":")
+    if not mergedWeights[cacheKey] then
+        local weights = {}
+        for stat, weight in pairs(base) do weights[stat] = weight end
+        for _, change in ipairs(changes) do
+            weights[change.stat] = (weights[change.stat] or 0) + change.add
+        end
+        mergedWeights[cacheKey] = weights
+    end
+    return mergedWeights[cacheKey], changes
 end
 
 -- RealScore stats of one item, ready to weigh (applies the healer rule).
@@ -164,7 +206,7 @@ end
 -- rank: the ns.GearRank result (Milestones), for the details in tooltips.
 -- class and tree give the role (ns.SpecRole), also when there is no rank.
 -- incomplete: some talent descriptions weren't loaded, so stars and rank are
--- left out (they could be too low); the scores themselves don't depend on talents.
+-- left out (they could be too low); the scores themselves don't use talent descriptions.
 function ns.GetCachedScore(unit)
     local key = ns.UnitKey(unit)
     return key and ns.scoreCache[key] or nil
@@ -209,8 +251,9 @@ end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
 -- inspecting them. treeOverride (1-3, optional) scores as that talent tree.
--- callback(result) with result = { unit, spec, scan, weights, score, gearScore, rank, talents }
--- (rank: ns.GearRank, nil if the spec has no milestones; talents: ns:GetTalentBonuses)
+-- callback(result) with result = { unit, spec, scan, weights, talentWeights, score, gearScore, rank, talents }
+-- (rank: ns.GearRank, nil if the spec has no milestones; talents: ns:GetTalentBonuses;
+-- talentWeights: what talents added to weights, from ns.TalentWeightChanges)
 -- or { unit, error = "reason" }. score is nil if there is no spec or no weights;
 -- gearScore (traditional, item level based) is always set.
 function ns:GetUnitScore(unit, treeOverride, callback)
@@ -230,9 +273,10 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             return callback({ unit = unit, error = "the game or another addon started an inspect while the gear was loading" })
         end
         local spec = ns:GetUnitSpec(unit) -- needs the inspect data too
+        local learned = ns:GetWeightTalents(unit, spec.class) -- this too
         if not isPlayer then ns:DoneInspecting() end
         if treeOverride then ns.SetSpecTree(spec, treeOverride) end
-        local weights = ns.GetWeights(spec)
+        local weights, talentWeights = ns.GetWeights(spec, learned)
         local score = weights and ns.ScoreGear(scan, weights) or nil
         local gearScore = ns.ScanGearScore(scan, spec.class)
         local level = ns.Num(ns.Call(UnitLevel, unit))
@@ -240,7 +284,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
         })
         local result = {
-            unit = unit, spec = spec, scan = scan, weights = weights,
+            unit = unit, spec = spec, scan = scan, weights = weights, talentWeights = talentWeights,
             score = score, gearScore = gearScore, rank = rank, talents = talents,
         }
         -- Missing items would make the scores wrong; missing talent text

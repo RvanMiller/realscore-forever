@@ -21,10 +21,27 @@
 --     school's weight is roughly the share of the spec's damage it deals.
 --   * Weapon DPS counts by slot: MH_DPS, OH_DPS, RANGED_DPS.
 --
+-- Talents can raise a weight on top of these: see ns.TALENT_WEIGHTS below.
+--
 -- STARTING VALUES: rough Classic-era estimates. WoW Forever rebalanced
 -- talents and itemization (merged hit/crit, new Expertise), so these need
 -- tuning with in-game data. EXPERTISE's unit is unconfirmed.
 local _, ns = ...
+
+-- Talents that turn part of one stat into another, so the first stat is worth
+-- more to whoever has learned them. By class and English talent name:
+--   from  : the stat the talent reads (e.g. INT)
+--   to    : the stat it gives (e.g. AP)
+--   share : how much `to` one point of `from` gives, by rank (rank 1 first)
+-- A learned talent adds share x the spec's `to` weight to its `from` weight,
+-- so it only matters to specs that weight `to` (Systems/Score.lua).
+ns.TALENT_WEIGHTS = {
+    SHAMAN = {
+        -- New in WoW Forever: attack power equal to 33 / 66 / 100% of your
+        -- Intellect. Enhancement usually takes all 3 ranks: 1 Intellect = 1 AP.
+        ["Mental Dexterity"] = { from = "INT", to = "AP", share = { 0.33, 0.66, 1.0 } },
+    },
+}
 
 -- English talent tree names in tree order, for display when a player's talents
 -- can't be read (the game's own names are used when they can).

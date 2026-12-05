@@ -155,7 +155,14 @@ local function Signature(spec)
     if not spec.trees then return "unreadable" end
     local points = {}
     for i, tree in ipairs(spec.trees) do points[i] = tree.points end
-    return table.concat(points, "/")
+    -- Talents that change weights (ns.TALENT_WEIGHTS) can be learned without
+    -- changing any tree's points, by moving points within a tree.
+    local weightTalents = {}
+    for name, rank in pairs(ns:GetWeightTalents("player", spec.class) or {}) do
+        weightTalents[#weightTalents + 1] = name .. " " .. rank
+    end
+    table.sort(weightTalents)
+    return table.concat(points, "/") .. (#weightTalents > 0 and (", " .. table.concat(weightTalents, ", ")) or "")
 end
 
 local function CheckSpec()

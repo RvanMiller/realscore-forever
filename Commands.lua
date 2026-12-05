@@ -230,6 +230,10 @@ local function CmdScore(args)
             print(string.format("  %s: %s x %s = %d", ScoreStatLabel(name),
                 ns.FormatNumber(score.amounts[name]), tostring(weights[name]), math.floor(score.points[name] + 0.5)))
         end
+        for _, change in ipairs(result.talentWeights or {}) do
+            print("  |cff999999" .. change.name .. " (rank " .. change.rank .. ") adds "
+                .. string.format("%g", change.add) .. " to the " .. ScoreStatLabel(change.stat) .. " weight|r")
+        end
 
         -- Recognized stats that count 0 for this spec
         local ignored = {}
@@ -429,7 +433,13 @@ local function CmdWeights(args)
     if not class then return ns:Print(rest) end
     local defaults = ns.Weights[class][tree]
     local overrides = ns.GetWeightOverrides(class, tree) or {}
-    local weights = ns.GetWeights({ class = class, tree = tree })
+    local weights, talentWeights = ns.GetWeights({ class = class, tree = tree },
+        ns:GetWeightTalents("player", class))
+    local fromTalents = {} -- [stat] = "+0.5 from Mental Dexterity rank 3"
+    for _, change in ipairs(talentWeights) do
+        local text = "+" .. string.format("%g", change.add) .. " from " .. change.name .. " rank " .. change.rank
+        fromTalents[change.stat] = fromTalents[change.stat] and (fromTalents[change.stat] .. ", " .. text) or text
+    end
 
     ns:Print("Stat weights for " .. TreeLabel(class, tree) .. " (|cff00ff00green|r = your own value):")
     local names = {}
@@ -448,6 +458,7 @@ local function CmdWeights(args)
         else
             line = line .. tostring(weights[name])
         end
+        if fromTalents[name] then line = line .. " |cff999999(" .. fromTalents[name] .. ")|r" end
         print(line)
     end
     print("  Change one with /realscore weight <STAT> <value>, e.g. /realscore weight HIT 1.6")

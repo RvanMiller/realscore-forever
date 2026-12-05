@@ -8,6 +8,7 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 - Epic gear milestone for every role: a star when every gear slot holds an epic item of item level 60 or more (the off hand doesn't count with a two-hander). Its progress counts the slots that do ("15 / 16 slots").
 - Hold Alt for more details. Player tooltips list each milestone (hit cap, crit immunity) with its progress and how the amount adds up (gear, talents, base, and for yourself enchants and buffs), as `/rscore rank` does. The character sheet breakdown lists every weighted stat as amount x weight = points. The key can be changed to Shift or Ctrl on the settings page.
+- Talents that turn one stat into another now raise that stat's weight. Mental Dexterity (Shaman) gives attack power equal to 33 / 66 / 100% of Intellect, so with 3 ranks Enhancement's Intellect weight goes from 0.15 to 0.65. `/realscore weights` and `/realscore score` show what talents added.
 
 ### Changed
 

@@ -23,7 +23,10 @@ RealScore = Σ (stat amount × weight) over all equipped items, rounded.
   - Hit is one stat in WoW Forever, for melee, ranged and spells. Hit "for ranged attacks only" is a separate stat, `RANGED_HIT`, which only Hunters weigh. If an item reports both, `RANGED_HIT` keeps only the extra, so nothing counts twice.
   - Healers: an item's healing is the larger of its healing and spell damage (Forever's healing gear also carries spell damage).
   - Weapon DPS counts by slot: `MH_DPS`, `OH_DPS`, `RANGED_DPS`.
-- **Not counted:** enchants (`GetItemStats` ignores them), item set bonuses, base stats, talents and buffs. RealScore rates gear, not character-sheet totals.
+- **Talents that convert stats** (`ns.TALENT_WEIGHTS` in `Data/Weights.lua`) raise a weight for whoever has learned them: the talent's share × the weight of the stat it gives is added to the stat it reads. Learned talents are found by their English name.
+  - Mental Dexterity (Shaman, new in WoW Forever): attack power equal to 33 / 66 / 100% of Intellect. With 3 ranks an Enhancement Shaman's Intellect weight is 0.15 + 1 × 0.5 (AP) = 0.65. Confirmed (the talent is found by name in game).
+  - `/realscore weights` and `/realscore score` show what talents added.
+- **Not counted:** enchants (`GetItemStats` ignores them), item set bonuses, base stats, other talents and buffs. RealScore rates gear, not character-sheet totals.
 - **Comparing:** scores compare well within one spec. Across specs they only compare roughly, because each spec's weights use its own units.
 
 The starting weights are rough Classic-era estimates and need tuning with real characters.

@@ -148,3 +148,30 @@ function ns:GetTalentBonuses(unit)
     end)
     return readable and result or nil
 end
+
+-- [entryID] = talent name, once it could be read.
+local names = {}
+
+local function TalentName(info, configID)
+    local entryID = EntryOf(info)
+    if not entryID then return nil end
+    if not names[entryID] then
+        local _, name = SpellOf(configID, entryID)
+        names[entryID] = name
+    end
+    return names[entryID]
+end
+
+-- The talents in ns.TALENT_WEIGHTS that a unit has learned: { [name] = rank }
+-- (empty if its class has none), or nil if its talents can't be read.
+-- For anyone but the player, call while the inspect data is still there.
+function ns:GetWeightTalents(unit, class)
+    local wanted = class and ns.TALENT_WEIGHTS[class]
+    local learned = {}
+    if not wanted then return learned end
+    local readable = ns:ForEachTalent(unit, function(info, rank, configID)
+        local name = TalentName(info, configID)
+        if name and wanted[name] then learned[name] = rank end
+    end)
+    return readable and learned or nil
+end
