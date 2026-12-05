@@ -48,6 +48,8 @@ Some API results can be "secret": `issecretvalue(value)` is true and the addon m
 - The character model is `CharacterModelScene` on newer clients, `CharacterModelFrame` on older ones.
 - Tooltips: `TooltipDataProcessor.AddTooltipPostCall` with `Enum.TooltipDataType.Unit` / `.Item`; `OnTooltipSetUnit` / `OnTooltipSetItem` as a fallback.
 - Settings: `Settings.RegisterCanvasLayoutCategory` + `Settings.RegisterAddOnCategory`, with `InterfaceOptions_AddCategory` as a fallback.
+- **Don't open the game's menus** (`MenuUtil`, `UIDropDownMenu`, `EasyMenu`) from addon code. Opened by an addon, the menu system keeps frames tainted by it, and the next menu the game opens for itself (a unit's, with its secret name) fails with a secret-value error. Learned in ForeverDungeonJournal (see `Core/Journal.lua`, "ownmenu"). RealScore's settings dropdown is its own frame.
+- Tooltips can be rebuilt with `GameTooltip:SetUnit(unit)`; RealScore does it after an inspect and when the details key changes (`MODIFIER_STATE_CHANGED`, key `LALT` / `RSHIFT` / `LCTRL` / ...). Confirmed.
 - Addon messages: `C_ChatInfo.RegisterAddonMessagePrefix` / `C_ChatInfo.SendAddonMessage`, `CHAT_MSG_ADDON`.
 
 ## Reference addon

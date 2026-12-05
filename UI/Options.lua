@@ -1,6 +1,6 @@
 -- RealScore: settings page under Options > AddOns > RealScore (also opened
--- with /realscore options). Checkboxes for each display setting, plus the
--- stat weights for your current spec.
+-- with /realscore options). Checkboxes for each display setting, the key
+-- held for tooltip details, and the stat weights for your current spec.
 local _, ns = ...
 local L = ns.L
 
@@ -46,9 +46,83 @@ for _, option in ipairs(CHECKBOXES) do
     previous = checkbox
 end
 
+-- Details key section: a dropdown of ns.DETAILS_MODIFIERS. It is RealScore's
+-- own: the game's menus (MenuUtil, UIDropDownMenu) opened by an addon can
+-- taint the game's own unit menus, which then fail on secret values.
+local detailsHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+detailsHeader:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -20)
+detailsHeader:SetText(L["Tooltip details"])
+
+local detailsText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+detailsText:SetPoint("TOPLEFT", detailsHeader, "BOTTOMLEFT", 0, -8)
+detailsText:SetJustifyH("LEFT")
+detailsText:SetWidth(560)
+detailsText:SetText(L["Hold this key over a player or your character sheet scores to see each Gear Rank milestone (hit cap, ...) and exactly how its amount adds up."])
+
+local modifierButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+modifierButton:SetSize(120, 22)
+modifierButton:SetPoint("TOPLEFT", detailsText, "BOTTOMLEFT", 0, -8)
+local arrow = modifierButton:CreateTexture(nil, "OVERLAY")
+arrow:SetTexture("Interface\\ChatFrame\\UI-ChatIcon-ScrollDown-Up")
+arrow:SetSize(16, 16)
+arrow:SetPoint("RIGHT", -4, 0)
+
+local ITEM_HEIGHT = 20
+local modifierList = CreateFrame("Frame", nil, modifierButton, BackdropTemplateMixin and "BackdropTemplate" or nil)
+modifierList:SetPoint("TOPLEFT", modifierButton, "BOTTOMLEFT", 0, -2)
+modifierList:SetSize(120, #ns.DETAILS_MODIFIERS * ITEM_HEIGHT + 10)
+modifierList:SetFrameStrata("FULLSCREEN_DIALOG")
+modifierList:SetClampedToScreen(true)
+modifierList:EnableMouse(true)
+if modifierList.SetBackdrop then
+    modifierList:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 12,
+        insets = { left = 3, right = 3, top = 3, bottom = 3 },
+    })
+    modifierList:SetBackdropColor(0.04, 0.04, 0.04, 0.95)
+    modifierList:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+end
+modifierList:Hide()
+
+local modifierItems = {}
+for i, key in ipairs(ns.DETAILS_MODIFIERS) do
+    local item = CreateFrame("Button", nil, modifierList)
+    item:SetPoint("TOPLEFT", 5, -5 - (i - 1) * ITEM_HEIGHT)
+    item:SetPoint("RIGHT", -5, 0)
+    item:SetHeight(ITEM_HEIGHT)
+    item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+    item.check = item:CreateTexture(nil, "ARTWORK")
+    item.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    item.check:SetSize(16, 16)
+    item.check:SetPoint("LEFT", 2, 0)
+    item.text = item:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    item.text:SetPoint("LEFT", item.check, "RIGHT", 4, 0)
+    item.key = key
+    item:SetScript("OnClick", function()
+        modifierList:Hide()
+        ns.db.detailsModifier = key
+        ns:Fire("SETTINGS_CHANGED")
+    end)
+    modifierItems[i] = item
+end
+
+-- Close on a click anywhere else (the button's own click toggles it).
+modifierList:SetScript("OnUpdate", function(self)
+    if (IsMouseButtonDown("LeftButton") or IsMouseButtonDown("RightButton"))
+        and not self:IsMouseOver() and not modifierButton:IsMouseOver() then
+        self:Hide()
+    end
+end)
+modifierButton:SetScript("OnClick", function()
+    modifierList:SetShown(not modifierList:IsShown())
+end)
+panel:SetScript("OnHide", function() modifierList:Hide() end)
+
 -- Stat weights section
 local weightsHeader = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-weightsHeader:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -20)
+weightsHeader:SetPoint("TOPLEFT", modifierButton, "BOTTOMLEFT", 0, -20)
 weightsHeader:SetText(L["Stat weights"])
 
 local weightsText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -72,6 +146,12 @@ local function Refresh()
         .. "  |cff999999" .. (ns.version or "") .. "|r")
     for key, checkbox in pairs(checkboxes) do
         checkbox:SetChecked(ns.db[key] and true or false)
+    end
+    local modifier = ns.DetailsModifier()
+    modifierButton:SetText(ns.ModifierLabel(modifier))
+    for _, item in ipairs(modifierItems) do
+        item.text:SetText(ns.ModifierLabel(item.key))
+        item.check:SetShown(item.key == modifier)
     end
 
     local spec = CurrentSpec()

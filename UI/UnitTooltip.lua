@@ -14,8 +14,10 @@ local RETRY_DELAY = 0.25        -- while an inspect has to wait, check again thi
 
 local lastInspect = 0
 
--- entry: { realScore, specName, gearScore, stars } (any may be nil)
+-- entry: { realScore, specName, gearScore, stars, rank } (any may be nil)
+-- Holding the details key adds each Gear Rank milestone and how it adds up.
 local function AddLines(tooltip, entry, shared)
+    local showDetails = ns.DetailsKeyDown()
     if entry.realScore then
         local details = {}
         if entry.specName then details[#details + 1] = entry.specName end
@@ -24,7 +26,15 @@ local function AddLines(tooltip, entry, shared)
         tooltip:AddDoubleLine(label, entry.realScore, 1, 0.82, 0, 1, 1, 1)
     end
     if ns.db.showGearRank and entry.stars then
-        tooltip:AddDoubleLine(L["Gear Rank"], ns.StarsText(entry.stars), 1, 0.82, 0, 1, 1, 1)
+        tooltip:AddDoubleLine(ns.GearRankLabel(entry.rank, showDetails), ns.StarsText(entry.stars), 1, 0.82, 0, 1, 1, 1)
+        if showDetails then
+            if entry.rank then
+                ns.AddMilestoneLines(tooltip, entry.rank, true)
+            else
+                -- Shared scores carry only the star count.
+                tooltip:AddLine("  " .. L["No milestone details in shared scores."], 0.5, 0.5, 0.5)
+            end
+        end
     end
     if ns.db.showGearScore and entry.gearScore then
         tooltip:AddDoubleLine("GearScore", entry.gearScore, 1, 0.82, 0, 1, 1, 1)
@@ -149,6 +159,7 @@ local function OnUnitTooltip(tooltip)
                 specName = result.spec and result.spec.name,
                 gearScore = result.gearScore,
                 stars = result.rank and result.rank.stars,
+                rank = result.rank,
             })
         end
         return
@@ -167,3 +178,13 @@ local function OnUnitTooltip(tooltip)
 end
 
 ns.AddTooltipPostCall("Unit", "OnTooltipSetUnit", OnUnitTooltip)
+
+-- Pressing or releasing the details key: rebuild a player tooltip that is up.
+ns:On("DETAILS_KEY_CHANGED", function()
+    if not (ns.db.showUnitTooltip and ns.db.showGearRank and GameTooltip:IsShown()) then return end
+    local unit = TooltipUnit(GameTooltip)
+    -- A fading tooltip can name a "mouseover" that is gone; SetUnit would empty it.
+    if unit and ns.IsTrue(ns.Call(UnitExists, unit)) and ns.IsTrue(ns.Call(UnitIsPlayer, unit)) then
+        GameTooltip:SetUnit(unit)
+    end
+end)

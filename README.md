@@ -15,6 +15,7 @@ Item level can mislead: a lower-level item with the right stats for your spec is
 - **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
 - **Item tooltips**: an item's RealScore for your spec, and how much it gains or loses against what you wear.
 - **Score sharing** between RealScore users in your group and guild.
+- **More details on a key**: hold Alt (or Shift or Ctrl, chosen on the settings page) over a player or your character sheet scores to see each Gear Rank milestone and exactly how its amount adds up.
 - **Your own weights and targets** per spec, saved between sessions.
 - A settings page under Options → AddOns → RealScore.
 
@@ -36,7 +37,7 @@ Settings are saved account-wide in `WTF\Account\<account>\SavedVariables\RealSco
 
 ## Usage
 
-Open your character sheet to see your scores, and hover over other players to see theirs. Commands work with `/realscore` or the shorter `/rscore`:
+Open your character sheet to see your scores, and hover over other players to see theirs. Hold Alt while hovering for milestone details and exact amounts. Commands work with `/realscore` or the shorter `/rscore`:
 
 | Command | Does |
 |---|---|

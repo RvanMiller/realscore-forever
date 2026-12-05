@@ -140,3 +140,52 @@ function ns.MilestoneProgress(entry)
     if suffix == "%" then amount = amount .. "%" end
     return amount .. " / " .. ns.FormatNumber(entry.target) .. suffix
 end
+
+-- How a milestone entry's amount adds up, for tooltips:
+-- "gear 6.6% + talents 2%", "base 300 + gear 120 + talents 10".
+-- For your own rank the amount is the game's total, which also counts
+-- enchants and buffs: that difference is added as its own term.
+function ns.MilestoneBreakdown(entry)
+    local parts = entry.parts
+    if not parts then return nil end
+    local percent = entry.milestone.suffix == "%" and "%" or ""
+    local function Term(label, value)
+        return L[label] .. " " .. ns.FormatNumber(value) .. percent
+    end
+    local terms = {}
+    if parts.base > 0 then terms[#terms + 1] = Term("base", parts.base) end
+    terms[#terms + 1] = Term("gear", parts.gear)
+    if parts.talents then terms[#terms + 1] = Term("talents", parts.talents) end
+    local text = table.concat(terms, " + ")
+    if parts.game then
+        local other = Round(parts.game - (parts.base + parts.gear + (parts.talents or 0)))
+        if other > 0 then
+            -- Without readable talents, the difference includes them too.
+            text = text .. " + " .. Term(parts.talents and "enchants, buffs" or "other", other)
+        elseif other < 0 then
+            text = text .. " (" .. L["character sheet"] .. " " .. ns.FormatNumber(parts.game) .. percent .. ")"
+        end
+    end
+    return text
+end
+
+-- Adds a line per milestone of a rank to a tooltip: its name and progress,
+-- green when reached. withBreakdown: also how each amount adds up.
+function ns.AddMilestoneLines(tooltip, rank, withBreakdown)
+    for _, entry in ipairs(rank.milestones or {}) do
+        local shade = entry.done and 0.1 or 0.6
+        local r, g, b = shade, entry.done and 1 or 0.6, shade
+        tooltip:AddDoubleLine("  " .. ns.MilestoneLabel(entry.milestone), ns.MilestoneProgress(entry), r, g, b, r, g, b)
+        local breakdown = withBreakdown and ns.MilestoneBreakdown(entry)
+        if breakdown then tooltip:AddLine("      " .. breakdown, 0.5, 0.5, 0.5) end
+    end
+    if withBreakdown and rank.talentsUnread then
+        tooltip:AddLine("      " .. L["Talents couldn't be read: gear only."], 1, 0.5, 0)
+    end
+end
+
+-- "Gear Rank", or "Gear Rank (Tank)" with details.
+function ns.GearRankLabel(rank, withRole)
+    local role = withRole and rank and ns.ROLE_LABELS[rank.role]
+    return L["Gear Rank"] .. (role and (" (" .. L[role] .. ")") or "")
+end

@@ -159,9 +159,11 @@ function ns.UnitKey(unit)
     return Readable(ns.Call(UnitGUID, unit)) or ns.UnitNameKey(unit)
 end
 
--- The cached entry for a unit, or nil: { realScore, gearScore, stars, specName, class, time, incomplete }
--- incomplete: some talent descriptions weren't loaded, so stars are left out
--- (they could be too low); the scores themselves don't depend on talents.
+-- The cached entry for a unit, or nil:
+--   { realScore, gearScore, stars, rank, specName, class, time, incomplete }
+-- rank: the ns.GearRank result, for the milestone details in tooltips.
+-- incomplete: some talent descriptions weren't loaded, so stars and rank are
+-- left out (they could be too low); the scores themselves don't depend on talents.
 function ns.GetCachedScore(unit)
     local key = ns.UnitKey(unit)
     return key and ns.scoreCache[key] or nil
@@ -178,6 +180,7 @@ local function CacheResult(key, result)
         realScore = result.score and result.score.total or nil,
         gearScore = result.gearScore,
         stars = not incomplete and result.rank and result.rank.stars or nil,
+        rank = not incomplete and result.rank or nil,
         specName = spec.name,
         class = spec.class,
         time = GetTime(),

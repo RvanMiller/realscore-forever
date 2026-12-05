@@ -4,6 +4,10 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ## Unreleased
 
+### Added
+
+- Hold Alt for more details. Player tooltips list each Gear Rank milestone (hit cap, crit immunity) with its progress and how the amount adds up (gear, talents, base, and for yourself enchants and buffs), as `/rscore rank` does. The character sheet breakdown lists every weighted stat as amount x weight = points. The key can be changed to Shift or Ctrl on the settings page.
+
 ### Changed
 
 - Player tooltips show scores sooner:

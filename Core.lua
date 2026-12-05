@@ -15,6 +15,7 @@ local defaults = {
     tooltipInspect = true,     -- inspect players on mouseover to get their scores
     showItemTooltip = true,    -- item value and upgrade difference in item tooltips
     shareScores = true,        -- send/receive scores with other RealScore users
+    detailsModifier = "ALT",   -- hold this key for more details in tooltips (ns.DETAILS_MODIFIERS)
     debug = false,
 }
 
@@ -81,6 +82,7 @@ end
 --   PLAYER_CHANGED        the player's gear or talents changed (reason)
 --   PLAYER_SCORE_UPDATED  ns.playerResult has a new score
 --   SETTINGS_CHANGED      a setting in ns.db changed
+--   DETAILS_KEY_CHANGED   the details key (ns.db.detailsModifier) was pressed or released
 -- ------------------------------------------------------------
 
 local listeners = {}
@@ -114,6 +116,36 @@ function ns.AddTooltipPostCall(dataType, fallbackScript, fn)
     if GameTooltip and GameTooltip.HookScript then
         pcall(GameTooltip.HookScript, GameTooltip, fallbackScript, Safe)
     end
+end
+
+-- ------------------------------------------------------------
+-- Details key: holding it shows more in tooltips (milestone amounts, ...).
+-- ------------------------------------------------------------
+
+-- The keys that can be chosen, in the order the settings page lists them.
+ns.DETAILS_MODIFIERS = { "ALT", "SHIFT", "CTRL" }
+
+local MODIFIER_IS_DOWN = { ALT = "IsAltKeyDown", SHIFT = "IsShiftKeyDown", CTRL = "IsControlKeyDown" }
+local MODIFIER_TEXT = { ALT = "ALT_KEY_TEXT", SHIFT = "SHIFT_KEY_TEXT", CTRL = "CTRL_KEY_TEXT" }
+local MODIFIER_FALLBACK = { ALT = "Alt", SHIFT = "Shift", CTRL = "Ctrl" }
+
+-- The chosen details key ("ALT", "SHIFT" or "CTRL"); Alt if the saved value is unknown.
+function ns.DetailsModifier()
+    local key = ns.db and ns.db.detailsModifier
+    return MODIFIER_IS_DOWN[key] and key or "ALT"
+end
+
+-- A key's name as the game writes it ("Alt"), translated.
+function ns.ModifierLabel(key)
+    local text = _G[MODIFIER_TEXT[key] or ""]
+    return type(text) == "string" and text ~= "" and text or MODIFIER_FALLBACK[key] or tostring(key)
+end
+
+-- Whether the details key is held down now.
+function ns.DetailsKeyDown()
+    local down = ns.Call(_G[MODIFIER_IS_DOWN[ns.DetailsModifier()]])
+    -- Older clients return 1 or nil instead of true or false.
+    return not ns.IsSecret(down) and down and down ~= 0 and true or false
 end
 
 -- ------------------------------------------------------------
@@ -165,4 +197,11 @@ end
 function ns:PLAYER_LOGIN()
     self:Debug("v" .. self.version .. " loaded. Type /realscore for commands.")
     self:Fire("LOGIN")
+end
+
+-- key: "LALT", "RSHIFT", "LCTRL", ... (left or right key).
+ns:RegisterEventIfValid("MODIFIER_STATE_CHANGED")
+function ns:MODIFIER_STATE_CHANGED(key)
+    if not self.db or type(key) ~= "string" or ns.IsSecret(key) then return end
+    if key:sub(2) == self.DetailsModifier() then self:Fire("DETAILS_KEY_CHANGED") end
 end
