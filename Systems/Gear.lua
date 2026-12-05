@@ -83,7 +83,11 @@ function ns:ScanGear(unit)
 end
 
 -- Scans, waiting up to ~5 seconds for uncached items, then calls callback(result).
--- If some items never load, result.pending is still > 0.
+-- If some items never load, result.pending is still > 0. Checks often: after
+-- an inspect, links and item data usually arrive within a fraction of a second.
+local SCAN_INTERVAL = 0.1
+local SCAN_TRIES = 50
+
 function ns:ScanGearWhenReady(unit, callback)
     ns.Retry(function(isLastTry)
         local result = ns:ScanGear(unit)
@@ -91,7 +95,7 @@ function ns:ScanGearWhenReady(unit, callback)
             callback(result)
             return true
         end
-    end)
+    end, SCAN_TRIES, SCAN_INTERVAL)
 end
 
 function ns:PLAYER_EQUIPMENT_CHANGED(slot)

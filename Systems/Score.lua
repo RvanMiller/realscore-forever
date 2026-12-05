@@ -159,7 +159,9 @@ function ns.UnitKey(unit)
     return Readable(ns.Call(UnitGUID, unit)) or ns.UnitNameKey(unit)
 end
 
--- The cached entry for a unit, or nil: { realScore, gearScore, stars, specName, class, time }
+-- The cached entry for a unit, or nil: { realScore, gearScore, stars, specName, class, time, incomplete }
+-- incomplete: some talent descriptions weren't loaded, so stars are left out
+-- (they could be too low); the scores themselves don't depend on talents.
 function ns.GetCachedScore(unit)
     local key = ns.UnitKey(unit)
     return key and ns.scoreCache[key] or nil
@@ -167,14 +169,37 @@ end
 
 local function CacheResult(key, result)
     local spec = result.spec
+    local previous = ns.scoreCache[key]
+    -- Missing talent text a second time in a row: it may never load (an empty
+    -- description), so take these stars rather than re-inspecting forever.
+    local incomplete = result.rank and result.rank.incomplete
+        and not (previous and previous.incomplete) or false
     ns.scoreCache[key] = {
         realScore = result.score and result.score.total or nil,
         gearScore = result.gearScore,
-        stars = result.rank and result.rank.stars or nil,
+        stars = not incomplete and result.rank and result.rank.stars or nil,
         specName = spec.name,
         class = spec.class,
         time = GetTime(),
+        incomplete = incomplete or nil,
     }
+end
+
+-- Talent descriptions of another class are often not loaded the first time
+-- they are read; they are requested then, and usually arrive within moments.
+local TALENT_INTERVAL = 0.1
+local TALENT_TRIES = 15
+
+-- Calls callback(talents) with ns:GetTalentBonuses(unit), waiting up to
+-- ~1.5 seconds for unloaded descriptions. Call while the inspect data is held.
+local function ReadTalentsWhenReady(unit, callback)
+    ns.Retry(function(isLastTry)
+        local talents = ns:GetTalentBonuses(unit)
+        if not talents or talents.unloaded == 0 or isLastTry or ns:InspectInterrupted() then
+            callback(talents)
+            return true
+        end
+    end, TALENT_TRIES, TALENT_INTERVAL)
 end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
@@ -190,34 +215,42 @@ function ns:GetUnitScore(unit, treeOverride, callback)
     -- to someone else while the inspect and item loading are running.
     local key = not isPlayer and ns.UnitKey(unit) or nil
 
+    local function Score(scan, talents)
+        if key and ns.UnitKey(unit) ~= key then
+            ns:DoneInspecting()
+            return callback({ unit = unit, error = "the selected player changed before the inspect finished" })
+        end
+        if not isPlayer and ns:InspectInterrupted() then
+            ns:DoneInspecting()
+            return callback({ unit = unit, error = "the game or another addon started an inspect while the gear was loading" })
+        end
+        local spec = ns:GetUnitSpec(unit) -- needs the inspect data too
+        if not isPlayer then ns:DoneInspecting() end
+        if treeOverride then ns.SetSpecTree(spec, treeOverride) end
+        local weights = ns.GetWeights(spec)
+        local score = weights and ns.ScoreGear(scan, weights) or nil
+        local gearScore = ns.ScanGearScore(scan, spec.class)
+        local level = ns.Num(ns.Call(UnitLevel, unit))
+        local rank = ns.GearRank(spec, scan, {
+            talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
+        })
+        local result = {
+            unit = unit, spec = spec, scan = scan, weights = weights,
+            score = score, gearScore = gearScore, rank = rank, talents = talents,
+        }
+        -- Missing items would make the scores wrong; missing talent text
+        -- only affects the stars, which CacheResult leaves out.
+        if key and not treeOverride and scan.pending == 0 then CacheResult(key, result) end
+        callback(result)
+    end
+
     local function ScoreNow()
         ns:ScanGearWhenReady(unit, function(scan)
-            if key and ns.UnitKey(unit) ~= key then
-                ns:DoneInspecting()
-                return callback({ unit = unit, error = "the selected player changed before the inspect finished" })
+            if isPlayer then
+                -- Your own rank uses the game's totals; Player.lua retries for the rest.
+                return Score(scan, ns:GetTalentBonuses(unit))
             end
-            if not isPlayer and ns:InspectInterrupted() then
-                ns:DoneInspecting()
-                return callback({ unit = unit, error = "the game or another addon started an inspect while the gear was loading" })
-            end
-            local spec = ns:GetUnitSpec(unit)
-            local talents = ns:GetTalentBonuses(unit) -- needs the inspect data too
-            if not isPlayer then ns:DoneInspecting() end
-            if treeOverride then ns.SetSpecTree(spec, treeOverride) end
-            local weights = ns.GetWeights(spec)
-            local score = weights and ns.ScoreGear(scan, weights) or nil
-            local gearScore = ns.ScanGearScore(scan, spec.class)
-            local level = ns.Num(ns.Call(UnitLevel, unit))
-            local rank = ns.GearRank(spec, scan, {
-                talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
-            })
-            local result = {
-                unit = unit, spec = spec, scan = scan, weights = weights,
-                score = score, gearScore = gearScore, rank = rank, talents = talents,
-            }
-            local complete = scan.pending == 0 and not (rank and rank.incomplete)
-            if key and not treeOverride and complete then CacheResult(key, result) end
-            callback(result)
+            ReadTalentsWhenReady(unit, function(talents) Score(scan, talents) end)
         end)
     end
 

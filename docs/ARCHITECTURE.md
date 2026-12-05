@@ -51,7 +51,7 @@ yourself:        (no inspect) ────────────────�
                                                    ▼
                      ns:ScanGearWhenReady   gear and item stats
                      ns:GetUnitSpec         talent trees → spec
-                     ns:GetTalentBonuses    hit/defense from talents
+                     ns:GetTalentBonuses    hit/defense from talents (waits for descriptions)
                      ns:DoneInspecting      (others only: release the inspect)
                                                    ▼
                      ns.GetWeights + ns.ScoreGear  → RealScore
@@ -103,7 +103,8 @@ Inspect data (`NotifyInspect` → `INSPECT_READY`) is shared by the game's inspe
 - One RealScore inspect at a time, busy from the request until `ns:DoneInspecting()`. The server gets 4 s to answer.
 - A hook on `NotifyInspect` spots inspects started by the inspect window or other addons. RealScore then cancels its own, throws away a result it was still reading, and leaves automatic inspects alone for 10 s.
 - `ClearInspectPlayer` only runs if the latest inspect was RealScore's and the inspect window is closed, and only one frame later. The window opens in its own `INSPECT_READY` handler, which runs after RealScore's; clearing first left it with empty gear slots.
-- Mouseover inspects (`UI/UnitTooltip.lua`): out of combat, at most one every 2 s, and a player is checked again after 10 minutes. A result is discarded if the mouseover moved to someone else meanwhile.
+- Mouseover inspects (`UI/UnitTooltip.lua`): out of combat, at most one every 2 s, and a player is checked again after 10 minutes. An inspect that has to wait (throttled, busy, in combat) is retried every 0.25 s while that player's tooltip stays up. The inspect reads gear through a token that keeps pointing at the player after the mouse moves on (group member, target, focus or nameplate, else `mouseover`); a result is discarded only if that token now points at someone else.
+- Gear is re-scanned every 0.1 s (up to 5 s) until every item has loaded. For other players, talent descriptions get up to 1.5 s more to load. If some still haven't, the result is cached without stars (RealScore and GearScore don't depend on talents) and the player is inspected again on a hover 5 s or more later; a second incomplete result is kept with its stars.
 - Results are cached for the session by GUID, or by name if the GUID is a secret value. Players whose GUID and name are both secret can't be cached.
 
 ## Sharing scores

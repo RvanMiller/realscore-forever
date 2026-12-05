@@ -2,6 +2,16 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- Player tooltips show scores sooner:
+  - Gear is checked for loaded items every 0.1 s instead of every 0.5 s.
+  - Scores no longer wait for a second inspect when another class's talent descriptions haven't loaded. RealScore and GearScore show right away, and Gear Rank stars follow on a later hover.
+  - Moving the mouse off a player no longer throws away an inspect that is still loading, when the player is also a group member, your target or focus, or has a nameplate.
+  - Hovering a player shortly after another inspect now inspects them once allowed, instead of waiting for the next hover.
+
 ## 0.1.0-beta.1 (2026-12-04)
 
 First version, for World of Warcraft: Forever (Interface 16001).
