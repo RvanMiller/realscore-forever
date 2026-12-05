@@ -3,6 +3,8 @@
 --   Rings and trinkets: compared with the weaker of your two.
 --   Two-handers: compared with main hand + off hand together.
 --   One-handers: compared with your main hand.
+--   Hit is worth what it adds to the rest of your gear: past your hit cap it
+--   counts less, so the difference is how much your RealScore would change.
 -- Not handled yet: an off-hand item while wearing a two-hander, and items
 -- your class can't use (they are still scored).
 local _, ns = ...
@@ -29,22 +31,25 @@ local function EquippedItem(slotID)
     return nil
 end
 
--- What equipping this item would replace: total RealScore of the replaced
--- item(s), and whether this exact item is already equipped there.
-local function ReplacedScore(equipLoc, slots, link)
+-- What equipping this item would replace: the replaced items (none for an
+-- empty slot), and the equipped item if this exact item is already worn there.
+local function ReplacedItems(equipLoc, slots, link)
     if equipLoc == "INVTYPE_2HWEAPON" then
         local mainHand, offHand = EquippedItem(16), EquippedItem(17)
-        local isEquipped = mainHand ~= nil and mainHand.link == link
-        return (mainHand and mainHand.realScore or 0) + (offHand and offHand.realScore or 0), isEquipped
+        local equipped = mainHand and mainHand.link == link and mainHand or nil
+        local items = {}
+        if mainHand then items[#items + 1] = mainHand end
+        if offHand then items[#items + 1] = offHand end
+        return items, equipped
     end
-    local lowest, isEquipped
+    local weakest, lowest, equipped
     for _, slotID in ipairs(slots) do
         local item = EquippedItem(slotID)
-        if item and item.link == link then isEquipped = true end
+        if item and item.link == link then equipped = item end
         local value = item and item.realScore or 0
-        if not lowest or value < lowest then lowest = value end
+        if not lowest or value < lowest then weakest, lowest = item, value end
     end
-    return lowest or 0, isEquipped
+    return { weakest }, equipped
 end
 
 local function OnItemTooltip(tooltip)
@@ -60,11 +65,13 @@ local function OnItemTooltip(tooltip)
 
     local rawStats = ns.GetItemStats(link)
     if not next(rawStats) then return end
-    local value = ns.ScoreItem(rawStats, slots[1], result.weights)
-    local replaced, isEquipped = ReplacedScore(equipLoc, slots, link)
+    local replacedItems, equipped = ReplacedItems(equipLoc, slots, link)
+    -- Worth in your gear: hit past your hit cap counts less (Systems/Score.lua).
+    local value, replaced = ns.ScoreItemSwap(result, rawStats, slots[1], replacedItems)
+    if equipped then value = equipped.realScore end -- its share of your score
 
     local valueText = tostring(math.floor(value + 0.5))
-    if isEquipped then
+    if equipped then
         valueText = valueText .. " |cff999999(" .. L["equipped"] .. ")|r"
     else
         local diff = math.floor(value - replaced + 0.5)

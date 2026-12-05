@@ -22,6 +22,7 @@
 --   * Weapon DPS counts by slot: MH_DPS, OH_DPS, RANGED_DPS.
 --
 -- Talents can raise a weight on top of these: see ns.TALENT_WEIGHTS below.
+-- Hit counts in full only up to the hit cap: see ns.HIT_PAST_CAP below.
 --
 -- STARTING VALUES: rough Classic-era estimates. WoW Forever rebalanced
 -- talents and itemization (merged hit/crit, new Expertise), so these need
@@ -42,6 +43,16 @@ ns.TALENT_WEIGHTS = {
         ["Mental Dexterity"] = { from = "INT", to = "AP", share = { 0.33, 0.66, 1.0 } },
     },
 }
+
+-- Hit past the hit cap: the share of its weight it keeps, by role
+-- (ns.SPEC_ROLES). The cap is the Hit cap milestone's target (Data/Ranks.lua,
+-- changeable with /realscore cap), and hit from talents fills it first, so
+-- gear hit counts in full only up to what the gear still needs.
+--   Past the cap nothing misses more often, so hit there does little. Casters
+--   keep a little: landing a key spell (an interrupt, a crowd control) on
+--   something that resists more than a boss.
+-- A role without a Hit cap milestone (healers) has no cap here either.
+ns.HIT_PAST_CAP = { melee = 0, ranged = 0, tank = 0, caster = 0.25 }
 
 -- English talent tree names in tree order, for display when a player's talents
 -- can't be read (the game's own names are used when they can).

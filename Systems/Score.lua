@@ -138,39 +138,136 @@ local function WeighableStats(rawStats, slotID, weights)
     return stats, unmapped
 end
 
--- RealScore of a single item (unrounded): raw stats from ns.GetItemStats,
--- the slot it goes in (for weapon DPS), and a weight table.
-function ns.ScoreItem(rawStats, slotID, weights)
-    local total = 0
-    for name, value in pairs((WeighableStats(rawStats, slotID, weights))) do
-        total = total + value * (weights[name] or 0)
+-- ------------------------------------------------------------
+-- Hit cap: gear hit counts in full up to the spec's hit cap, and past it
+-- only ns.HIT_PAST_CAP[role] of its weight (Data/Weights.lua).
+-- ------------------------------------------------------------
+
+-- The hit cap for scoring a spec, or nil if its role has no Hit cap milestone.
+-- talents: ns:GetTalentBonuses(unit), or nil if unreadable (counts as none).
+--   { stats  = { [STAT] = true }  the gear stats that fill the cap
+--     target = 8                  the cap, in percent (the milestone's target)
+--     talents = 2                 what talents give, in percent
+--     scale  = 10                 stat units per percent (items report tenths)
+--     room   = 60                 what gear can add before the cap, in stat units
+--     keep   = 0                  share of its weight hit past the cap keeps }
+function ns.ScoreHitCap(spec, talents)
+    local list, role = ns.SpecMilestones(spec)
+    for _, entry in ipairs(list) do
+        local milestone = entry.milestone
+        if milestone.id == "HIT_CAP" then
+            local stats = { [milestone.stat] = true }
+            for _, stat in ipairs(milestone.roleStats and milestone.roleStats[role] or {}) do stats[stat] = true end
+            local fromTalents = talents and milestone.talent(talents, role) or 0
+            return {
+                stats = stats, target = entry.target, talents = fromTalents, scale = milestone.scale,
+                room = math.max(0, (entry.target - fromTalents) * milestone.scale),
+                keep = ns.HIT_PAST_CAP[role] or 0,
+            }
+        end
     end
-    return total
+    return nil
 end
 
--- Scores a gear scan (from ns:ScanGear) with a weight table. Also stores each
--- item's own score as item.realScore. Returns:
+-- What `amount` hit from gear, worth `points` without a cap, is worth with it.
+-- Every point of hit loses the same share, so items keep their proportions.
+local function CappedHitPoints(cap, amount, points)
+    if not cap or amount <= cap.room then return points end
+    return points * (cap.room + cap.keep * (amount - cap.room)) / amount
+end
+
+-- An item's points from stats other than capped hit, and its capped hit
+-- amount and points (before the cap).
+local function SplitItemPoints(stats, weights, cap)
+    local other, hitAmount, hitPoints = 0, 0, 0
+    for name, value in pairs(stats) do
+        local points = value * (weights[name] or 0)
+        if cap and cap.stats[name] then
+            hitAmount, hitPoints = hitAmount + value, hitPoints + points
+        else
+            other = other + points
+        end
+    end
+    return other, hitAmount, hitPoints
+end
+
+-- How much of a score's gear hit (ScoreGear's result.hit) is past the cap,
+-- in percent, or nil if none is.
+function ns.HitPastCap(hit)
+    if not (hit and hit.cap) or hit.amount <= hit.cap.room then return nil end
+    return (hit.amount - hit.cap.room) / hit.cap.scale
+end
+
+-- What wearing an item in place of `replaced` (items from a scored scan,
+-- possibly none) does to a score result (ns:GetUnitScore). Hit is worth what
+-- it adds on top of the rest of the gear, so past the cap it counts less.
+-- Returns the item's worth and the replaced items' worth, both unrounded:
+-- their difference is how much the RealScore would change.
+function ns.ScoreItemSwap(result, rawStats, slotID, replaced)
+    local weights = result.weights
+    local hit = result.score.hit or { amount = 0, points = 0, score = 0 } -- no cap: hit counts as any stat
+    local cap = hit.cap
+    local other, hitAmount, hitPoints = SplitItemPoints((WeighableStats(rawStats, slotID, weights)), weights, cap)
+
+    -- The gear's hit without the replaced items.
+    local restAmount, restPoints, replacedOther = hit.amount, hit.points, 0
+    for _, item in ipairs(replaced) do
+        restAmount = restAmount - item.hitAmount
+        restPoints = restPoints - item.hitPoints
+        replacedOther = replacedOther + item.realScore - item.hitScore
+    end
+    local rest = CappedHitPoints(cap, restAmount, restPoints)
+    local value = other + CappedHitPoints(cap, restAmount + hitAmount, restPoints + hitPoints) - rest
+    local replacedValue = replacedOther + hit.score - rest
+    return value, replacedValue
+end
+
+-- Scores a gear scan (from ns:ScanGear) with a weight table and the hit cap
+-- (ns.ScoreHitCap, or nil for none). Also stores on each item its own score
+-- (item.realScore), and its capped hit: hitAmount, hitPoints (before the cap)
+-- and hitScore (its share of the hit points after the cap). Returns:
 --   total     : the RealScore (rounded)
 --   amounts   : { [stat] = summed amount } for every recognized stat
---   points    : { [stat] = amount x weight } for weighted stats
+--   points    : { [stat] = points } for weighted stats: amount x weight, and
+--               for capped hit less once past the cap
 --   unmapped  : { [gameKey] = true } for stats RealScore does not recognize
-function ns.ScoreGear(scan, weights)
+--   hit       : with a cap, { cap, amount, points, score }: the gear's capped
+--               hit amount, its points before and after the cap
+function ns.ScoreGear(scan, weights, cap)
     local result = { total = 0, amounts = {}, points = {}, unmapped = {} }
-    for _, item in ipairs(scan.items) do
+    local hit = { cap = cap, amount = 0, points = 0 }
+    local itemStats = {}
+    for i, item in ipairs(scan.items) do
         local stats, unmapped = WeighableStats(item.stats, item.slot, weights)
-        item.realScore = 0
-        for name, value in pairs(stats) do
+        itemStats[i] = stats
+        local _, hitAmount, hitPoints = SplitItemPoints(stats, weights, cap)
+        item.hitAmount, item.hitPoints = hitAmount, hitPoints
+        hit.amount, hit.points = hit.amount + hitAmount, hit.points + hitPoints
+        for key in pairs(unmapped or {}) do result.unmapped[key] = true end
+    end
+    hit.score = CappedHitPoints(cap, hit.amount, hit.points)
+    local hitShare = hit.points > 0 and hit.score / hit.points or 1
+
+    for i, item in ipairs(scan.items) do
+        item.realScore, item.hitScore = 0, 0
+        for name, value in pairs(itemStats[i]) do
             result.amounts[name] = (result.amounts[name] or 0) + value
-            local points = value * (weights[name] or 0)
-            if points ~= 0 then
+            local weight = weights[name] or 0
+            local points = value * weight
+            if cap and cap.stats[name] then
+                points = points * hitShare
+                item.hitScore = item.hitScore + points
+            end
+            -- Hit worth nothing past the cap still shows, as 0 points.
+            if points ~= 0 or weight ~= 0 then
                 result.points[name] = (result.points[name] or 0) + points
                 result.total = result.total + points
                 item.realScore = item.realScore + points
             end
         end
-        for key in pairs(unmapped or {}) do result.unmapped[key] = true end
     end
     result.total = math.floor(result.total + 0.5)
+    result.hit = cap and hit or nil
     return result
 end
 
@@ -206,7 +303,8 @@ end
 -- rank: the ns.GearRank result (Milestones), for the details in tooltips.
 -- class and tree give the role (ns.SpecRole), also when there is no rank.
 -- incomplete: some talent descriptions weren't loaded, so stars and rank are
--- left out (they could be too low); the scores themselves don't use talent descriptions.
+-- left out (they could be too low). RealScore is kept: talent text only moves
+-- it when the gear is past the hit cap, and the entry is refreshed soon anyway.
 function ns.GetCachedScore(unit)
     local key = ns.UnitKey(unit)
     return key and ns.scoreCache[key] or nil
@@ -277,7 +375,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         if not isPlayer then ns:DoneInspecting() end
         if treeOverride then ns.SetSpecTree(spec, treeOverride) end
         local weights, talentWeights = ns.GetWeights(spec, learned)
-        local score = weights and ns.ScoreGear(scan, weights) or nil
+        local score = weights and ns.ScoreGear(scan, weights, ns.ScoreHitCap(spec, talents)) or nil
         local gearScore = ns.ScanGearScore(scan, spec.class)
         local level = ns.Num(ns.Call(UnitLevel, unit))
         local rank = ns.GearRank(spec, scan, {
@@ -288,7 +386,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             score = score, gearScore = gearScore, rank = rank, talents = talents,
         }
         -- Missing items would make the scores wrong; missing talent text
-        -- only affects the stars, which CacheResult leaves out.
+        -- mostly affects the stars, which CacheResult leaves out.
         if key and not treeOverride and scan.pending == 0 then CacheResult(key, result) end
         callback(result)
     end

@@ -23,6 +23,7 @@ RealScore = Σ (stat amount × weight) over all equipped items, rounded.
   - Hit is one stat in WoW Forever, for melee, ranged and spells. Hit "for ranged attacks only" is a separate stat, `RANGED_HIT`, which only Hunters weigh. If an item reports both, `RANGED_HIT` keeps only the extra, so nothing counts twice.
   - Healers: an item's healing is the larger of its healing and spell damage (Forever's healing gear also carries spell damage).
   - Weapon DPS counts by slot: `MH_DPS`, `OH_DPS`, `RANGED_DPS`.
+- **Hit cap:** gear hit counts in full only up to the hit cap. The cap is the Hit cap milestone's target (8% physical, 17% casters, or your own from `/realscore cap`), and hit from talents fills it first: with 2% from talents, gear needs 6%. Hit past the cap keeps a share of its weight, by role (`ns.HIT_PAST_CAP` in `Data/Weights.lua`): melee, ranged and tanks 0, casters 0.25 (landing a key spell on something that resists more than a boss). Every point of the gear's hit loses the same share, so each item keeps its part. Healers have no hit cap.
 - **Talents that convert stats** (`ns.TALENT_WEIGHTS` in `Data/Weights.lua`) raise a weight for whoever has learned them: the talent's share × the weight of the stat it gives is added to the stat it reads. Learned talents are found by their English name.
   - Mental Dexterity (Shaman, new in WoW Forever): attack power equal to 33 / 66 / 100% of Intellect. With 3 ranks an Enhancement Shaman's Intellect weight is 0.15 + 1 × 0.5 (AP) = 0.65. Confirmed (the talent is found by name in game).
   - `/realscore weights` and `/realscore score` show what talents added.
@@ -35,6 +36,7 @@ The starting weights are rough Classic-era estimates and need tuning with real c
 
 An item's own RealScore for your current spec, and the difference against what you wear in that slot:
 
+- hit is worth what it adds to the rest of your gear, so past your hit cap it counts less, and the difference is how much your RealScore would change;
 - rings and trinkets compare with the weaker of your two;
 - a two-hander compares with main hand + off hand;
 - "(equipped)" when it is the item you wear.
@@ -43,7 +45,7 @@ Not handled yet: an off-hand while you wear a two-hander, and items your class c
 
 ## Milestones
 
-One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). RealScore's weighted sum can't tell whether a key stat has reached its cap (hit past the cap does little), so the milestones check the caps directly. The code calls it Gear Rank (`ns.GearRank`, `rank`).
+One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). They show whether the gear has reached the caps that matter; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
 
 - **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
@@ -73,7 +75,6 @@ Healers have only the epic gear milestone so far.
 - Healers: healing and MP5 thresholds
 - Melee and tanks: Expertise cap, once its unit is known
 - Tanks: an effective-health threshold (stamina and armor)
-- RealScore counting hit past the cap as worth little or nothing
 
 ## GearScore
 

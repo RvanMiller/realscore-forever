@@ -12,6 +12,7 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ### Changed
 
+- Hit counts in full only up to the hit cap (the Hit cap milestone's target, after what talents give). Past it, hit is worth nothing for melee, ranged and tanks, and a quarter of its weight for casters. Item tooltips compare hit with what the rest of your gear already has, so extra hit past the cap no longer looks like an upgrade.
 - Gear Rank is now called Milestones.
 - Milestones show only the stars a role can reach, instead of five for everyone: tanks have 3, damage dealers 2 and healers 1 for now.
 - The Milestones line no longer disappears while another player's talent descriptions are still loading: it shows "loading", and holding Alt says why.

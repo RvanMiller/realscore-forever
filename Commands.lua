@@ -226,9 +226,19 @@ local function CmdScore(args)
         local names = {}
         for name in pairs(score.points) do names[#names + 1] = name end
         table.sort(names, function(a, b) return score.points[a] > score.points[b] end)
+        local pastCap = ns.HitPastCap(score.hit)
         for _, name in ipairs(names) do
-            print(string.format("  %s: %s x %s = %d", ScoreStatLabel(name),
-                ns.FormatNumber(score.amounts[name]), tostring(weights[name]), math.floor(score.points[name] + 0.5)))
+            local capped = pastCap and score.hit.cap.stats[name] and " |cff999999(hit cap)|r" or ""
+            print(string.format("  %s: %s x %s = %d%s", ScoreStatLabel(name),
+                ns.FormatNumber(score.amounts[name]), tostring(weights[name]), math.floor(score.points[name] + 0.5),
+                capped))
+        end
+        if pastCap then
+            local cap = score.hit.cap
+            print("  |cff999999Hit cap " .. ns.FormatNumber(cap.target) .. "%"
+                .. (cap.talents > 0 and (" (" .. ns.FormatNumber(cap.talents) .. "% from talents)") or "")
+                .. ": " .. ns.FormatNumber(pastCap) .. "% of the gear's hit is past it and counts "
+                .. math.floor(cap.keep * 100 + 0.5) .. "% of its weight|r")
         end
         for _, change in ipairs(result.talentWeights or {}) do
             print("  |cff999999" .. change.name .. " (rank " .. change.rank .. ") adds "

@@ -35,6 +35,12 @@ local function ShowBreakdown(owner)
                 .. tostring(result.weights[name]) .. " = " .. points) or points
             GameTooltip:AddDoubleLine("  " .. ns.ScoreStatLabel(name), value, 0.8, 0.8, 0.8, 0.8, 0.8, 0.8)
         end
+        -- Hit past the cap counts less, so its points are below amount x weight.
+        local pastCap = ns.HitPastCap(score.hit)
+        if pastCap then
+            GameTooltip:AddLine("  " .. string.format(L["%s%% hit past the cap counts %d%% of its weight"],
+                ns.FormatNumber(pastCap), math.floor(score.hit.cap.keep * 100 + 0.5)), 0.5, 0.5, 0.5)
+        end
     else
         GameTooltip:AddLine(L["No spec detected: spend talent points."], 1, 0.5, 0)
     end
