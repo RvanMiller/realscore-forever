@@ -4,8 +4,6 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ## 0.1.0-beta.2 (2026-12-05)
 
-Beta for testers. Please check: scores of characters at or past the hit cap (8% physical, 17% casters), item tooltips for items with hit when you are already capped, an Enhancement Shaman with Mental Dexterity (`/rscore weights` should show the Intellect bonus), the Epic gear milestone, and the details shown while holding Alt. Report anything that looks wrong with `/rscore score` output.
-
 ### Added
 
 - Epic gear milestone for every role: a star when every gear slot holds an epic item of item level 60 or more (the off hand doesn't count with a two-hander). Its progress counts the slots that do ("15 / 16 slots").
