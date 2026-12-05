@@ -172,14 +172,8 @@ end
 -- "gear 6.6% + talents 2%", "base 300 + gear 120 + talents 10".
 -- For your own rank the amount is the game's total, which also counts
 -- enchants and buffs: that difference is added as its own term.
+-- Epic gear has none: its progress line already gives slots done / slots.
 function ns.MilestoneBreakdown(entry)
-    if entry.missing then
-        -- Epic gear: the slots that don't count yet.
-        if #entry.missing == 0 then return nil end
-        local labels = {}
-        for i, label in ipairs(entry.missing) do labels[i] = L[label] end
-        return L["not yet"] .. ": " .. table.concat(labels, ", ")
-    end
     local parts = entry.parts
     if not parts then return nil end
     local percent = entry.milestone.suffix == "%" and "%" or ""

@@ -60,7 +60,7 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 
 Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
 
-**Epic gear** isn't a stat total: every gear slot (ranged and relic included) must hold an epic item of item level 60 or more. The off hand doesn't count while the main hand is two-handed. Progress counts slots ("15 / 16 slots"), and the details list the slots that don't count yet. Its target can't be changed with `/realscore cap`.
+**Epic gear** isn't a stat total: every gear slot (ranged and relic included) must hold an epic item of item level 60 or more. The off hand doesn't count while the main hand is two-handed. Progress counts slots ("15 / 16 slots"); the details add nothing more. Its target can't be changed with `/realscore cap`.
 
 Healers have only the epic gear milestone so far.
 
