@@ -1,4 +1,5 @@
--- RealScore: Gear Rank, 0-5 stars for gear milestones (Data/Ranks.lua).
+-- RealScore: Milestones, a star for each gear milestone reached (Data/Ranks.lua).
+-- (Called Gear Rank in the code: ns.GearRank, rank, showGearRank.)
 -- Milestone targets: the defaults for the spec's role, with the user's own
 -- values (RealScoreDB.milestoneTargets[CLASS][tree][id]) on top.
 local _, ns = ...
@@ -34,6 +35,8 @@ end
 
 -- The milestones that apply to a spec, and its role:
 --   { { milestone, target, default }, ... }, role
+-- target and default are nil for a milestone with check(): ns.GearRank sets
+-- them from the gear.
 function ns.SpecMilestones(spec)
     local role = ns.SpecRole(spec)
     local list = {}
@@ -42,14 +45,24 @@ function ns.SpecMilestones(spec)
     for _, milestone in ipairs(ns.MILESTONES) do
         local default = milestone.targets[role]
         if default then
+            if milestone.check then default = nil end
             list[#list + 1] = {
                 milestone = milestone,
-                target = overrides and overrides[milestone.id] or default,
+                target = default and overrides and overrides[milestone.id] or default,
                 default = default,
             }
         end
     end
     return list, role
+end
+
+-- How many milestones (stars) a role has; 0 for an unknown role.
+function ns.RoleMilestoneCount(role)
+    local count = 0
+    for _, milestone in ipairs(ns.MILESTONES) do
+        if role and milestone.targets[role] then count = count + 1 end
+    end
+    return count
 end
 
 -- Each RealScore stat summed over a gear scan.
@@ -67,12 +80,36 @@ local function Round(value)
     return math.floor(value * 100 + 0.5) / 100
 end
 
--- Gear Rank for a spec and a gear scan, or nil if the spec has no milestones.
+-- Fills in amount and parts for a stat milestone entry (see ns.GearRank).
+local function StatMilestone(entry, totals, role, talents, level, isPlayer)
+    local milestone = entry.milestone
+    local gear = totals[milestone.stat] or 0
+    for _, stat in ipairs(milestone.roleStats and milestone.roleStats[role] or {}) do
+        gear = gear + (totals[stat] or 0)
+    end
+    local parts = {
+        gear = Round(gear / milestone.scale),
+        base = milestone.base and milestone.base(level) or 0,
+        talents = talents and milestone.talent and milestone.talent(talents, role) or nil,
+    }
+    local sum = Round(parts.base + parts.gear + (parts.talents or 0))
+    if isPlayer and milestone.game then
+        local game = milestone.game(role)
+        -- Below what gear alone gives means the game reports something else: ignore it.
+        if game and game >= parts.base + parts.gear - 0.05 then parts.game = Round(game) end
+    end
+    entry.parts = parts
+    entry.amount = parts.game or sum
+end
+
+-- Milestones (the rank) for a spec and a gear scan, or nil if the spec has no milestones.
 -- context: { talents = ns:GetTalentBonuses(unit) or nil, isPlayer, level }
 -- Returns:
 --   { stars, max, role, incomplete, talentsUnread,
 --     milestones = { { milestone, target, default, amount, done,
---                      parts = { gear, base, talents, game } }, ... } }
+--                      parts = { gear, base, talents, game }, missing }, ... } }
+-- max: the number of milestones the role has. A milestone with check() has
+-- missing (English labels) instead of parts.
 -- amount, target and parts are in shown units (8 = 8% hit). amount is the
 -- game's own total for the player (parts.game), else base + gear + talents.
 -- incomplete: some talent descriptions weren't loaded yet, so amounts may be low.
@@ -84,29 +121,18 @@ function ns.GearRank(spec, scan, context)
     local talents = context.talents
     local level = context.level or 60
     local rank = {
-        stars = 0, max = ns.RANK_MAX_STARS, role = role, milestones = list,
+        stars = 0, max = #list, role = role, milestones = list,
         incomplete = talents and talents.unloaded > 0 or false, -- try again shortly
         talentsUnread = not talents,                            -- amounts are gear only
     }
     for _, entry in ipairs(list) do
         local milestone = entry.milestone
-        local gear = totals[milestone.stat] or 0
-        for _, stat in ipairs(milestone.roleStats and milestone.roleStats[role] or {}) do
-            gear = gear + (totals[stat] or 0)
+        if milestone.check then
+            entry.amount, entry.target, entry.missing = milestone.check(scan)
+            entry.default = entry.target
+        else
+            StatMilestone(entry, totals, role, talents, level, context.isPlayer)
         end
-        local parts = {
-            gear = Round(gear / milestone.scale),
-            base = milestone.base and milestone.base(level) or 0,
-            talents = talents and milestone.talent and milestone.talent(talents, role) or nil,
-        }
-        local sum = Round(parts.base + parts.gear + (parts.talents or 0))
-        if context.isPlayer and milestone.game then
-            local game = milestone.game(role)
-            -- Below what gear alone gives means the game reports something else: ignore it.
-            if game and game >= parts.base + parts.gear - 0.05 then parts.game = Round(game) end
-        end
-        entry.parts = parts
-        entry.amount = parts.game or sum
         entry.done = entry.amount >= entry.target
         if entry.done then rank.stars = rank.stars + 1 end
     end
@@ -118,10 +144,11 @@ end
 -- Display
 -- ------------------------------------------------------------
 
--- Stars as inline textures: earned ones gold, the rest dark. size 0 = text height.
-function ns.StarsText(stars, size)
+-- Stars as inline textures: earned ones gold, the rest of max dark.
+-- max: the milestones the role has. size 0 = text height.
+function ns.StarsText(stars, max, size)
     size = size or 0
-    local max = ns.RANK_MAX_STARS
+    max = math.max(max or 0, stars or 0)
     stars = math.max(0, math.min(stars or 0, max))
     local earned = "|T" .. STAR_TEXTURE .. ":" .. size .. "|t"
     local empty = "|T" .. STAR_TEXTURE .. ":" .. size .. ":" .. size .. ":0:0:16:16:0:16:0:16:60:60:60|t"
@@ -146,6 +173,13 @@ end
 -- For your own rank the amount is the game's total, which also counts
 -- enchants and buffs: that difference is added as its own term.
 function ns.MilestoneBreakdown(entry)
+    if entry.missing then
+        -- Epic gear: the slots that don't count yet.
+        if #entry.missing == 0 then return nil end
+        local labels = {}
+        for i, label in ipairs(entry.missing) do labels[i] = L[label] end
+        return L["not yet"] .. ": " .. table.concat(labels, ", ")
+    end
     local parts = entry.parts
     if not parts then return nil end
     local percent = entry.milestone.suffix == "%" and "%" or ""
@@ -172,20 +206,49 @@ end
 -- Adds a line per milestone of a rank to a tooltip: its name and progress,
 -- green when reached. withBreakdown: also how each amount adds up.
 function ns.AddMilestoneLines(tooltip, rank, withBreakdown)
+    local usesTalents = false -- stat milestones; Epic gear doesn't depend on talents
     for _, entry in ipairs(rank.milestones or {}) do
         local shade = entry.done and 0.1 or 0.6
         local r, g, b = shade, entry.done and 1 or 0.6, shade
         tooltip:AddDoubleLine("  " .. ns.MilestoneLabel(entry.milestone), ns.MilestoneProgress(entry), r, g, b, r, g, b)
         local breakdown = withBreakdown and ns.MilestoneBreakdown(entry)
         if breakdown then tooltip:AddLine("      " .. breakdown, 0.5, 0.5, 0.5) end
+        if entry.parts then usesTalents = true end
     end
-    if withBreakdown and rank.talentsUnread then
+    if withBreakdown and rank.talentsUnread and usesTalents then
         tooltip:AddLine("      " .. L["Talents couldn't be read: gear only."], 1, 0.5, 0)
     end
 end
 
--- "Gear Rank", or "Gear Rank (Tank)" with details.
-function ns.GearRankLabel(rank, withRole)
-    local role = withRole and rank and ns.ROLE_LABELS[rank.role]
-    return L["Gear Rank"] .. (role and (" (" .. L[role] .. ")") or "")
+local function RoleText(role)
+    return ns.ROLE_LABELS[role] and L[ns.ROLE_LABELS[role]] or nil
+end
+
+-- The Milestones lines of a tooltip. info: { class, tree, stars, rank, incomplete }
+-- (a score result's rank, a cache entry or a shared score).
+--   showMilestones: a line per milestone (needs info.rank)
+--   details: also how each amount adds up, and the role in the label
+--   r, g, b: the label's color
+-- Shows as many stars as the role has milestones. Without stars, a line still
+-- says when talent text is loading.
+function ns.AddGearRankLines(tooltip, info, showMilestones, details, r, g, b)
+    local role = ns.SpecRole(info)
+    local roleText = role and RoleText(role)
+    local label = L["Milestones"] .. (details and roleText and (" (" .. roleText .. ")") or "")
+    if info.stars then
+        local max = info.rank and info.rank.max or ns.RoleMilestoneCount(role)
+        tooltip:AddDoubleLine(label, ns.StarsText(info.stars, max), r, g, b, 1, 1, 1)
+        if info.rank and showMilestones then
+            ns.AddMilestoneLines(tooltip, info.rank, details)
+        elseif details then
+            -- Shared scores carry only the star count.
+            tooltip:AddLine("  " .. L["No milestone details in shared scores."], 0.5, 0.5, 0.5)
+        end
+    elseif info.incomplete then
+        tooltip:AddDoubleLine(label, L["loading"], r, g, b, 0.5, 0.5, 0.5)
+        if details then
+            tooltip:AddLine("  " .. L["Talent descriptions are still loading: hover again in a few seconds."],
+                0.5, 0.5, 0.5)
+        end
+    end
 end

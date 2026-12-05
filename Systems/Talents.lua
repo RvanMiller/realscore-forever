@@ -1,4 +1,4 @@
--- RealScore: what a unit's talents add to the stats Gear Rank milestones use
+-- RealScore: what a unit's talents add to the stats milestones use
 -- (hit and defense).
 --
 -- Read from each learned talent's description, so it works for every class

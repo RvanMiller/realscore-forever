@@ -1,6 +1,6 @@
--- RealScore: shows the player's RealScore, Gear Rank and Gear Score on the
+-- RealScore: shows the player's RealScore, Milestones and Gear Score on the
 -- character sheet (bottom-left of the character model). Hovering shows the
--- breakdown and the Gear Rank milestones.
+-- breakdown and the milestones.
 local _, ns = ...
 local L = ns.L
 
@@ -14,7 +14,7 @@ local function SpecName(spec)
 end
 
 -- Holding the details key lists every weighted stat (amount x weight =
--- points) and how each Gear Rank amount adds up.
+-- points) and how each milestone amount adds up.
 local function ShowBreakdown(owner)
     local result = ns.playerResult
     if not result then return end
@@ -39,10 +39,12 @@ local function ShowBreakdown(owner)
         GameTooltip:AddLine(L["No spec detected: spend talent points."], 1, 0.5, 0)
     end
 
-    local rank = result.rank
-    if ns.db.showGearRank and rank then
-        GameTooltip:AddDoubleLine(ns.GearRankLabel(rank, details), ns.StarsText(rank.stars), 1, 1, 1)
-        ns.AddMilestoneLines(GameTooltip, rank, details)
+    if ns.db.showGearRank then
+        local rank = result.rank
+        ns.AddGearRankLines(GameTooltip, {
+            class = result.spec and result.spec.class, tree = result.spec and result.spec.tree,
+            stars = rank and rank.stars, rank = rank,
+        }, true, details, 1, 1, 1)
     end
 
     if ns.db.showGearScore then
@@ -69,7 +71,7 @@ local function Update()
     local realScore = result.score and result.score.total or "-"
     lines[#lines + 1] = "RealScore |cffffffff" .. realScore .. "|r"
     if ns.db.showGearRank and result.rank then
-        lines[#lines + 1] = L["Gear Rank"] .. " " .. ns.StarsText(result.rank.stars)
+        lines[#lines + 1] = L["Milestones"] .. " " .. ns.StarsText(result.rank.stars, result.rank.max)
     end
     if ns.db.showGearScore then
         lines[#lines + 1] = "GearScore |cffffffff" .. result.gearScore .. "|r"

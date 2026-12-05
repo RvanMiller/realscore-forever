@@ -5,7 +5,7 @@
 local _, ns = ...
 
 -- Equipment slots that count toward the score (shirt 4 and tabard 19 excluded).
--- Labels are English: they only appear in chat command output, which stays English.
+-- Labels are English; tooltips translate them with ns.L (Epic gear milestone details).
 ns.GEAR_SLOTS = {
     { id = 1,  label = "Head" },
     { id = 2,  label = "Neck" },
@@ -54,8 +54,20 @@ function ns.GetItemStats(link)
     return stats
 end
 
+local GetDetailedItemLevelFn = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
+
+-- An item's quality (4 = epic), item level and equip location
+-- ("INVTYPE_2HWEAPON", ...); each nil if unreadable. The item must be loaded.
+function ns.ItemQualityLevel(link)
+    local _, _, quality, itemLevel, _, _, _, _, equipLoc = ns.Call(GetItemInfoFn, link)
+    itemLevel = ns.Num(ns.Call(GetDetailedItemLevelFn, link)) or ns.Num(itemLevel)
+    if type(equipLoc) ~= "string" or ns.IsSecret(equipLoc) then equipLoc = nil end
+    return ns.Num(quality), itemLevel, equipLoc
+end
+
 -- Scans a unit's equipment once. Returns:
---   { totals = { [statKey] = sum }, items = { {slot, label, link, stats}, ... }, pending = n }
+--   { totals = { [statKey] = sum }, pending = n,
+--     items = { {slot, label, link, stats, quality, itemLevel, equipLoc}, ... } }
 -- An equipped item counts as pending until both its link and its data are
 -- available. Right after an inspect, GetInventoryItemID already knows what is
 -- worn, but GetInventoryItemLink can still return nil for some slots.
@@ -72,7 +84,11 @@ function ns:ScanGear(unit)
             for key, value in pairs(stats) do
                 result.totals[key] = (result.totals[key] or 0) + value
             end
-            result.items[#result.items + 1] = { slot = slot.id, label = slot.label, link = link, stats = stats }
+            local quality, itemLevel, equipLoc = ns.ItemQualityLevel(link)
+            result.items[#result.items + 1] = {
+                slot = slot.id, label = slot.label, link = link, stats = stats,
+                quality = quality, itemLevel = itemLevel, equipLoc = equipLoc,
+            }
         elseif link or itemID then
             -- Something is worn here, but its link or data hasn't arrived yet.
             result.pending = result.pending + 1

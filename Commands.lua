@@ -96,8 +96,13 @@ end
 
 local FormatNumber = ns.FormatNumber
 
--- "base 300 + gear 120 + talents 10; the game says 430" for a milestone entry.
+-- "base 300 + gear 120 + talents 10; the game says 430" for a milestone entry,
+-- or for Epic gear the slots that don't count yet.
 local function PartsText(entry)
+    if entry.missing then
+        if #entry.missing == 0 then return "every slot is epic, item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+" end
+        return "not epic (item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+) yet: " .. table.concat(entry.missing, ", ")
+    end
     local parts = entry.parts
     local percent = entry.milestone.suffix == "%" and "%" or ""
     local terms = {}
@@ -130,19 +135,21 @@ local function PrintTalentBonuses(talents)
     end
 end
 
--- Gear Rank lines for a ns:GetUnitScore result. detailed: also how each
+-- The Milestones lines for a ns:GetUnitScore result. detailed: also how each
 -- amount is made up and which talents count.
 local function PrintRank(who, result, detailed)
     local rank = result.rank
     if not rank then
         if result.spec.tree then
-            ns:Print(who .. ": Gear Rank - no milestones for this spec yet.")
+            ns:Print(who .. ": Milestones - none for this spec yet.")
         end
         return
     end
-    ns:Print(who .. ": Gear Rank " .. ns.StarsText(rank.stars, 12) .. " " .. rank.stars .. "/" .. rank.max
-        .. " (" .. (ns.ROLE_LABELS[rank.role] or rank.role) .. " milestones)")
+    ns:Print(who .. ": Milestones " .. ns.StarsText(rank.stars, rank.max, 12) .. " " .. rank.stars .. "/" .. rank.max
+        .. " (" .. (ns.ROLE_LABELS[rank.role] or rank.role) .. ")")
+    local usesTalents = false
     for _, entry in ipairs(rank.milestones) do
+        if entry.parts then usesTalents = true end
         local line = "  " .. (entry.done and "|cff00ff00" or "|cff999999") .. entry.milestone.label .. ": "
             .. ns.MilestoneProgress(entry) .. (entry.done and " - reached" or "") .. "|r"
         if entry.target ~= entry.default then
@@ -152,7 +159,7 @@ local function PrintRank(who, result, detailed)
         print(line)
         if detailed then print("      |cff999999" .. PartsText(entry) .. "|r") end
     end
-    if detailed then PrintTalentBonuses(result.talents) end
+    if detailed and usesTalents then PrintTalentBonuses(result.talents) end
 end
 
 local function PrintScoreUsage()
@@ -246,7 +253,7 @@ local function CmdScore(args)
     end)
 end
 
--- /realscore rank [target|mouseover|focus] [1-3]: Gear Rank and its milestones.
+-- /realscore rank [target|mouseover|focus] [1-3]: milestone stars and progress.
 local function CmdRank(args)
     local unit, tree = ParseUnitArgs(args, false)
     if not unit then
@@ -274,7 +281,7 @@ local function CmdRank(args)
 end
 
 -- /realscore diag: raw hit numbers from the game and every talent that
--- mentions hit or defense, for checking how Gear Rank adds them up.
+-- mentions hit or defense, for checking how milestones add them up.
 local function CmdDiag()
     local function Raw(fn, ...)
         if type(fn) ~= "function" then return "missing" end
@@ -363,7 +370,7 @@ local TOGGLES = {
     inspect = { key = "tooltipInspect", label = "Inspecting players on mouseover" },
     items = { key = "showItemTooltip", label = "Scores in item tooltips" },
     share = { key = "shareScores", label = "Sharing scores with other RealScore users" },
-    rank = { key = "showGearRank", label = "Gear Rank stars" },
+    rank = { key = "showGearRank", label = "Milestone stars" },
 }
 local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share", "rank" }
 
@@ -481,11 +488,13 @@ local function CmdWeight(args)
 end
 
 -- ------------------------------------------------------------
--- Gear Rank targets: /realscore cap [1-3] <name> <value|reset>
+-- Milestone targets: /realscore cap [1-3] <name> <value|reset>
 -- ------------------------------------------------------------
 
 local MILESTONE_BY_KEY = {}
-for _, milestone in ipairs(ns.MILESTONES) do MILESTONE_BY_KEY[milestone.key] = milestone end
+for _, milestone in ipairs(ns.MILESTONES) do
+    if milestone.key then MILESTONE_BY_KEY[milestone.key] = milestone end -- no key: fixed target
+end
 
 local function TargetText(milestone, value)
     return ns.FormatNumber(value) .. milestone.suffix
@@ -503,15 +512,18 @@ local function CmdCap(args)
         local overrides = ns.GetMilestoneOverrides(class, tree)
         if overrides then wipe(overrides) end
         ns.MilestonesChanged()
-        return ns:Print("All Gear Rank targets for " .. label .. " are back to the defaults.")
+        return ns:Print("All milestone targets for " .. label .. " are back to the defaults.")
     end
 
     local milestone = name and MILESTONE_BY_KEY[name]
     if not milestone or value == "" then
         ns:Print("Usage: /realscore cap [1-3] <name> <value|reset>, or /realscore cap [1-3] reset")
-        local list = ns.SpecMilestones(spec)
+        local list = {}
+        for _, entry in ipairs((ns.SpecMilestones(spec))) do
+            if entry.milestone.key then list[#list + 1] = entry end
+        end
         if #list == 0 then
-            print("  " .. label .. " has no Gear Rank milestones yet.")
+            print("  " .. label .. " has no milestone targets to change.")
         end
         for _, entry in ipairs(list) do
             local line = "  " .. entry.milestone.key .. " - " .. entry.milestone.label .. ": "
@@ -583,8 +595,8 @@ local function PrintHelp()
     print("  /realscore toggle - turn displays on/off (sheet, players, inspect, items, share, rank)")
     print("  /realscore weights [1-3] - stat weights for your spec (or a tree)")
     print("  /realscore weight [1-3] <STAT> <value|reset> - set your own weight")
-    print("  /realscore rank [target] [1-3] - Gear Rank stars and milestones (hit cap, ...)")
-    print("  /realscore cap [1-3] <hit|defense> <value|reset> - change a Gear Rank target")
+    print("  /realscore rank [target] [1-3] - milestone stars and progress (hit cap, ...)")
+    print("  /realscore cap [1-3] <hit|defense> <value|reset> - change a milestone target")
     print("  /realscore options - open the settings page")
     print("  /realscore debug - toggle debug output")
     print("  /realscore version - show the addon version")

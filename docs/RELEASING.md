@@ -38,7 +38,7 @@ The plan for the first versions:
 1. **`v0.1.0-beta.1`** is the first upload. CurseForge reviews a new project together with its first file, and a beta is the right label while weights and the crit-immunity target are still estimates (see the status note in the README and the open questions in [SCORING.md](SCORING.md)).
 2. Further betas as feedback comes in.
 3. **`v0.1.0`** once your own and a few other characters score as expected.
-4. **`v1.0.0`** once the weights are tuned and Gear Rank has its planned milestones.
+4. **`v1.0.0`** once the weights are tuned and the planned milestones are in.
 
 Version numbers follow [semantic versioning](https://semver.org). While the version is 0.x, a minor bump (0.2.0) is for new features or changed scoring, and a patch (0.1.1) is for fixes.
 

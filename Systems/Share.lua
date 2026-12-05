@@ -4,7 +4,7 @@
 --
 -- Each copy sends its own score to its group and guild: at login, when its
 -- score changes, and when the group grows (so newcomers hear everyone).
--- Message: "1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<Gear Rank stars or ->"
+-- Message: "1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<milestone stars or ->"
 -- (the stars field was added later; messages without it are still read)
 --
 -- Shared scores are what the other player's addon reports, so they can't be
@@ -16,6 +16,7 @@ local PREFIX = "RealScore"
 local PROTOCOL = "1"
 local SEND_THROTTLE = 15 -- seconds between messages on one channel
 local MAX_SCORE = 99999
+local MAX_STARS = 20     -- sanity limit; newer versions may have more milestones than this one
 
 -- Received scores this session: [name key] = { realScore, gearScore, stars, class, tree, specName, time }
 ns.sharedScores = {}
@@ -82,7 +83,7 @@ local function Parse(text)
     realScore = realScore ~= "-" and tonumber(realScore) or nil
     stars = tonumber(stars) -- nil for "-" or a message without the field
     if tree > 3 or gearScore > MAX_SCORE or (realScore and realScore > MAX_SCORE) then return nil end
-    if stars and stars > ns.RANK_MAX_STARS then return nil end
+    if stars and stars > MAX_STARS then return nil end
     return class, tree, realScore, gearScore, stars
 end
 

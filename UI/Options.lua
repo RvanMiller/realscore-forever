@@ -9,7 +9,7 @@ local CHECKBOXES = {
     { key = "showUnitTooltip", label = "Show scores in player tooltips" },
     { key = "tooltipInspect", label = "Inspect players on mouseover to get their scores", indent = true },
     { key = "showItemTooltip", label = "Show item scores and upgrades in item tooltips" },
-    { key = "showGearRank", label = "Show Gear Rank (stars for gear milestones such as hit cap)" },
+    { key = "showGearRank", label = "Show Milestones (a star for each gear milestone reached, such as the hit cap)" },
     { key = "showGearScore", label = "Also show the traditional GearScore (item level based)" },
     { key = "shareScores", label = "Share scores with other RealScore users (group and guild)" },
     { key = "debug", label = "Show debug messages in chat" },
@@ -57,7 +57,7 @@ local detailsText = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSma
 detailsText:SetPoint("TOPLEFT", detailsHeader, "BOTTOMLEFT", 0, -8)
 detailsText:SetJustifyH("LEFT")
 detailsText:SetWidth(560)
-detailsText:SetText(L["Hold this key over a player or your character sheet scores to see each Gear Rank milestone (hit cap, ...) and exactly how its amount adds up."])
+detailsText:SetText(L["Hold this key over a player or your character sheet scores to see each milestone (hit cap, ...) and exactly how its amount adds up."])
 
 local modifierButton = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 modifierButton:SetSize(120, 22)

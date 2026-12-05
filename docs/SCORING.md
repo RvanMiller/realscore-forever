@@ -5,7 +5,7 @@ RealScore shows three numbers for a character. This document explains how each i
 | | Answers | Source |
 |---|---|---|
 | **RealScore** | How strong is this gear for this spec? | `Systems/Score.lua`, `Data/Weights.lua` |
-| **Gear Rank** (0–5 stars) | Has this gear reached the milestones that matter for this role (hit cap, crit immunity, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
+| **Milestones** (a star each) | Has this gear reached the milestones that matter for this role (hit cap, crit immunity, epic gear, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
 | **GearScore** | The traditional item-level score other addons show | `Systems/GearScore.lua` |
 
 ## RealScore
@@ -38,9 +38,9 @@ An item's own RealScore for your current spec, and the difference against what y
 
 Not handled yet: an off-hand while you wear a two-hander, and items your class can't use still get a score.
 
-## Gear Rank
+## Milestones
 
-0 to 5 stars: one star for each milestone reached. RealScore's weighted sum can't tell whether a key stat has reached its cap (hit past the cap does little), so Gear Rank checks the caps directly.
+One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). RealScore's weighted sum can't tell whether a key stat has reached its cap (hit past the cap does little), so the milestones check the caps directly. The code calls it Gear Rank (`ns.GearRank`, `rank`).
 
 - **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
@@ -56,10 +56,13 @@ Not handled yet: an off-hand while you wear a two-hander, and items your class c
 | Hit cap | melee, ranged, tank | 8% hit | Confirmed (WoW Forever cap) |
 | Hit cap | caster | 17% hit | Confirmed (WoW Forever cap) |
 | Crit immunity | tank | 440 defense (300 base at level 60 + 140) | Classic's number against level 63 bosses; unconfirmed in Forever |
+| Epic gear | all | Every gear slot epic, item level 60+ | Fixed target; a "raid geared" marker |
 
 Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
 
-Healers have no milestones yet, so no stars are shown for them.
+**Epic gear** isn't a stat total: every gear slot (ranged and relic included) must hold an epic item of item level 60 or more. The off hand doesn't count while the main hand is two-handed. Progress counts slots ("15 / 16 slots"), and the details list the slots that don't count yet. Its target can't be changed with `/realscore cap`.
+
+Healers have only the epic gear milestone so far.
 
 ### Ideas for the next milestones
 

@@ -9,7 +9,7 @@ if not ns.version or ns.version:find("@", 1, true) then ns.version = "dev" end
 
 local defaults = {
     showGearScore = true,      -- also show the traditional ilvl-based Gear Score
-    showGearRank = true,       -- Gear Rank stars for gear milestones (hit cap, ...)
+    showGearRank = true,       -- Milestones: stars for gear milestones (hit cap, ...)
     showCharacterScore = true, -- scores on the character sheet
     showUnitTooltip = true,    -- scores in player tooltips
     tooltipInspect = true,     -- inspect players on mouseover to get their scores

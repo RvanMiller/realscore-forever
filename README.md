@@ -2,20 +2,20 @@
 
 A World of Warcraft: Forever addon that rates a character's gear by the stats that matter for their class and spec, instead of by item level.
 
-Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows a **Gear Rank** (0–5 stars for reaching milestones such as the hit cap) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
+Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows **Milestones** (a star for each milestone reached, such as the hit cap or full epic gear) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
 
 > Status: early development (0.1.0, unreleased). Weights and some targets are starting estimates that still need tuning in game.
 
 ## Features
 
 - **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees. Your spec is the talent tree with the most points.
-- **Gear Rank**: one star for each milestone reached. So far: hit cap (8% melee and ranged, 17% spells) and, for tanks, crit immunity (defense).
+- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and epic gear (every slot epic, item level 60+) for everyone.
 - **Traditional GearScore** (GearScoreLite formula).
 - **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
 - **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
 - **Item tooltips**: an item's RealScore for your spec, and how much it gains or loses against what you wear.
 - **Score sharing** between RealScore users in your group and guild.
-- **More details on a key**: hold Alt (or Shift or Ctrl, chosen on the settings page) over a player or your character sheet scores to see each Gear Rank milestone and exactly how its amount adds up.
+- **More details on a key**: hold Alt (or Shift or Ctrl, chosen on the settings page) over a player or your character sheet scores to see each milestone and exactly how its amount adds up.
 - **Your own weights and targets** per spec, saved between sessions.
 - A settings page under Options → AddOns → RealScore.
 
@@ -42,17 +42,17 @@ Open your character sheet to see your scores, and hover over other players to se
 | Command | Does |
 |---|---|
 | `/rscore score [target] [1-3] [items]` | Your RealScore (or your target's) with every stat's contribution. `1-3` scores as that talent tree; `items` lists each item |
-| `/rscore rank [target] [1-3]` | Gear Rank stars, each milestone's progress and how it adds up |
+| `/rscore rank [target] [1-3]` | Milestone stars, each milestone's progress and how it adds up |
 | `/rscore stats [items]` | Your spec and the summed stats of your gear |
 | `/rscore item <item link>` | The raw stats the game reports for an item |
 | `/rscore weights [1-3]` | The stat weights for your spec (or a tree) |
 | `/rscore weight [1-3] <STAT> <value\|reset>` | Set your own weight, e.g. `/rscore weight HIT 1.6`; `/rscore weight reset` resets them all |
-| `/rscore cap [1-3] <hit\|defense> <value\|reset>` | Change a Gear Rank target |
+| `/rscore cap [1-3] <hit\|defense> <value\|reset>` | Change a milestone target |
 | `/rscore toggle <sheet\|players\|inspect\|items\|share\|rank>` | Turn a display on or off |
 | `/rscore gs` | Show or hide the traditional GearScore |
 | `/rscore options` | Open the settings page |
 | `/rscore debug` | Debug messages in chat |
-| `/rscore diag` | Raw hit, defense and talent values, for checking Gear Rank |
+| `/rscore diag` | Raw hit, defense and talent values, for checking Milestones |
 | `/rscore version` | The addon version |
 
 ## Roadmap
@@ -66,9 +66,9 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 - [ ] Confirm the stat keys for crit, defense, MP5, Expertise and ranged-only hit.
 - [ ] Publish a beta on CurseForge, then the 0.1.0 release ([docs/RELEASING.md](docs/RELEASING.md)).
 
-**Gear Rank milestones**
+**Milestones**
 
-- [ ] Healers: healing power and MP5 thresholds, so healers get stars too.
+- [ ] Healers: healing power and MP5 thresholds, so healers get more than the epic gear star.
 - [ ] Casters: spell damage thresholds after the hit cap.
 - [ ] Melee and tanks: the Expertise cap, once Forever's Expertise unit is known.
 - [ ] Tanks: an effective-health threshold (stamina and armor).
@@ -84,7 +84,7 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 
 **Later**
 
-- [ ] 1.0.0, once the weights are tuned and Gear Rank has all five milestones.
+- [ ] 1.0.0, once the weights are tuned and the planned milestones are in.
 - [ ] Also publish to Wago Addons and WoWInterface.
 
 ## Development
@@ -124,7 +124,7 @@ RealScore.toc        addon manifest: Interface version, load order, saved variab
 Core.lua             namespace, events, internal messages, safe API helpers, settings defaults
 Localization.lua     ns.L text table
 Commands.lua         /realscore and /rscore
-Data/                stat keys, weights, Gear Rank milestones (the numbers to tune)
+Data/                stat keys, weights, milestones (the numbers to tune)
 Systems/             reading gear, talents and inspects; calculating scores; sharing
 UI/                  character sheet, tooltips, settings page
 docs/                developer documentation (not shipped in releases)
@@ -135,7 +135,7 @@ docs/                developer documentation (not shipped in releases)
 Documentation:
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): modules, data flow, internal messages, saved variables, inspecting and sharing
-- [docs/SCORING.md](docs/SCORING.md): how RealScore, Gear Rank and GearScore are calculated, and open questions
+- [docs/SCORING.md](docs/SCORING.md): how RealScore, Milestones and GearScore are calculated, and open questions
 - [docs/CLIENT-NOTES.md](docs/CLIENT-NOTES.md): WoW Forever API facts the code relies on
 - [docs/RELEASING.md](docs/RELEASING.md): publishing to CurseForge
 

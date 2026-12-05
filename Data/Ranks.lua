@@ -1,17 +1,19 @@
--- RealScore: Gear Rank milestones.
+-- RealScore: Milestones (called Gear Rank in the code).
 --
--- A Gear Rank is 0 to RANK_MAX_STARS stars: one star for each milestone the
--- player's gear reaches (hit cap, crit immunity, ...). Which milestones count
--- depends on the spec's role. Not every role has all its milestones yet; more
--- are added over time, up to RANK_MAX_STARS.
+-- One star for each milestone the player's gear reaches (hit cap, crit
+-- immunity, epic gear, ...). Which milestones count depends on the spec's
+-- role, so roles have different numbers of stars: only milestones the role
+-- can reach are shown (tanks have the most, healers the fewest for now).
 --
 -- Amounts are totals like the character sheet's: for yourself the game's own
 -- number; for other players gear + what their talents add (enchants and
--- buffs can't be seen there). Each target can be changed per spec in game:
+-- buffs can't be seen there). Stat targets can be changed per spec in game:
 -- /realscore cap [1-3] <name> <value>.
 local _, ns = ...
 
-ns.RANK_MAX_STARS = 5
+-- Epic gear milestone: every slot epic (or better) and at least this item level.
+ns.EPIC_QUALITY = 4
+ns.EPIC_MIN_ITEM_LEVEL = 60
 
 -- Role of each talent tree, in the tree order of ns.TREE_NAMES.
 --   melee, ranged, caster : damage dealers
@@ -37,7 +39,7 @@ ns.ROLE_LABELS = {
 -- Milestones, in the order they are shown. Targets are TOTALS, like the
 -- character sheet shows: gear + talents (+ a base value). Each milestone:
 --   id      : key for saved target changes
---   key     : name typed in /realscore cap
+--   key     : name typed in /realscore cap (none: the target can't be changed)
 --   label   : English name (translatable in Localization.lua)
 --   stat    : RealScore stat summed over the gear (Data/Stats.lua)
 --   roleStats : more gear stats that also count, for some roles only (optional)
@@ -50,6 +52,9 @@ ns.ROLE_LABELS = {
 --   base(level)           : a base amount every character has (optional)
 --   game(role)            : the player's own total from the game, which also
 --                           includes enchants and buffs (optional)
+-- A milestone that isn't a stat total has check(scan) instead of stat, scale,
+-- talent, base and game. It returns amount, target and a list of what is
+-- still missing (English labels); targets then only marks the roles with true.
 --
 -- STARTING VALUES:
 --   Hit cap 8% melee and ranged, 17% spells: WoW Forever's caps (confirmed by
@@ -58,6 +63,9 @@ ns.ROLE_LABELS = {
 --     the same hit total is compared with the caster or the physical cap.
 --   Crit immunity 440 defense: Classic's number at level 60 against level 63
 --     bosses (300 base + 140). Unconfirmed in Forever.
+--   Epic gear: every gear slot (ns.GEAR_SLOTS, ranged/relic included) holds an
+--     epic item of item level 60 or more; the off hand doesn't count while the
+--     main hand is two-handed. Roughly "raid geared".
 ns.MILESTONES = {
     {
         id = "HIT_CAP", key = "hit", label = "Hit cap",
@@ -86,6 +94,30 @@ ns.MILESTONES = {
             local base, bonus = ns.Call(UnitDefense, "player")
             base = ns.Num(base)
             return base and (base + (ns.Num(bonus) or 0)) or nil
+        end,
+    },
+    {
+        id = "EPIC_GEAR", label = "Epic gear", suffix = " slots",
+        targets = { melee = true, ranged = true, caster = true, tank = true, healer = true },
+        check = function(scan)
+            local bySlot = {}
+            for _, item in ipairs(scan.items) do bySlot[item.slot] = item end
+            local mainHand = bySlot[16]
+            local twoHanded = mainHand and mainHand.equipLoc == "INVTYPE_2HWEAPON"
+            local amount, target, missing = 0, 0, {}
+            for _, slot in ipairs(ns.GEAR_SLOTS) do
+                if not (slot.id == 17 and twoHanded) then
+                    target = target + 1
+                    local item = bySlot[slot.id]
+                    if item and (item.quality or 0) >= ns.EPIC_QUALITY
+                        and (item.itemLevel or 0) >= ns.EPIC_MIN_ITEM_LEVEL then
+                        amount = amount + 1
+                    else
+                        missing[#missing + 1] = slot.label
+                    end
+                end
+            end
+            return amount, target, missing
         end,
     },
 }

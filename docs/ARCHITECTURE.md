@@ -11,7 +11,7 @@ Files load in the order `RealScore.toc` lists them. Every file gets the shared n
 | Layer | Files | Role |
 |---|---|---|
 | Core | `Core.lua`, `Localization.lua` | Namespace, event dispatch, internal messages, saved-variable defaults, safe API helpers, `ns.L` text table |
-| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua` | Static tables: stat keys and labels, weights per class and tree, Gear Rank roles and milestones |
+| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua` | Static tables: stat keys and labels, weights per class and tree, roles and milestones |
 | Systems | `Systems/*.lua` | Reading the game (gear, talents, inspects) and calculating scores; no UI |
 | UI | `UI/*.lua` | Character sheet, tooltips, settings page |
 | Commands | `Commands.lua` | `/realscore` (`/rscore`) |
@@ -26,13 +26,13 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Localization.lua` | `ns.L["English text"]`; missing keys fall back to the English text |
 | `Data/Stats.lua` | Game stat keys → RealScore stat names (`STR`, `HIT`, `RANGED_HIT`, `SP`, …), display labels, which stats are percentages |
 | `Data/Weights.lua` | `ns.TREE_NAMES` and `ns.Weights[CLASS][tree][STAT]` for all 27 class/tree combinations |
-| `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Gear Rank) |
+| `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Milestones) |
 | `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
 | `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
 | `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats; waits for items that aren't cached yet |
 | `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
 | `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
-| `Systems/Rank.lua` | Gear Rank: milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
+| `Systems/Rank.lua` | Milestones (`ns.GearRank` in the code): milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
 | `Systems/GearScore.lua` | Traditional GearScore (item level based) |
 | `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
 | `Systems/Share.lua` | Sends and receives scores between RealScore users |
@@ -56,7 +56,7 @@ yourself:        (no inspect) ────────────────�
                                                    ▼
                      ns.GetWeights + ns.ScoreGear  → RealScore
                      ns.ScanGearScore              → GearScore
-                     ns.GearRank                   → Gear Rank (stars)
+                     ns.GearRank                   → Milestones (stars)
                                                    ▼
           callback({ unit, spec, scan, weights, score, gearScore, rank, talents })
 ```
@@ -94,7 +94,7 @@ Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event fra
 | `showCharacterScore`, `showUnitTooltip`, `tooltipInspect`, `showItemTooltip`, `showGearRank`, `showGearScore`, `shareScores`, `debug` | Settings (defaults in `Core.lua`) |
 | `detailsModifier` | Key held for tooltip details: `"ALT"` (default), `"SHIFT"` or `"CTRL"` |
 | `weightOverrides[CLASS][tree][STAT]` | Your own stat weights, merged over `Data/Weights.lua` |
-| `milestoneTargets[CLASS][tree][id]` | Your own Gear Rank targets, merged over `Data/Ranks.lua` |
+| `milestoneTargets[CLASS][tree][id]` | Your own milestone targets, merged over `Data/Ranks.lua` |
 
 New settings need a default in `Core.lua`; missing keys are filled in at `ADDON_LOADED`.
 
@@ -107,7 +107,7 @@ Inspect data (`NotifyInspect` → `INSPECT_READY`) is shared by the game's inspe
 - `ClearInspectPlayer` only runs if the latest inspect was RealScore's and the inspect window is closed, and only one frame later. The window opens in its own `INSPECT_READY` handler, which runs after RealScore's; clearing first left it with empty gear slots.
 - Mouseover inspects (`UI/UnitTooltip.lua`): out of combat, at most one every 2 s, and a player is checked again after 10 minutes. An inspect that has to wait (throttled, busy, in combat) is retried every 0.25 s while that player's tooltip stays up. The inspect reads gear through a token that keeps pointing at the player after the mouse moves on (group member, target, focus or nameplate, else `mouseover`); a result is discarded only if that token now points at someone else.
 - Gear is re-scanned every 0.1 s (up to 5 s) until every item has loaded. For other players, talent descriptions get up to 1.5 s more to load. If some still haven't, the result is cached without stars (RealScore and GearScore don't depend on talents) and the player is inspected again on a hover 5 s or more later; a second incomplete result is kept with its stars.
-- Results are cached for the session by GUID, or by name if the GUID is a secret value. Players whose GUID and name are both secret can't be cached. The cache keeps the Gear Rank result too, for the milestone details shown while the details key is held. Shared scores carry only the star count, so they have no details.
+- Results are cached for the session by GUID, or by name if the GUID is a secret value. Players whose GUID and name are both secret can't be cached. The cache keeps the Milestones result (rank) too, for the milestone details shown while the details key is held. Shared scores carry only the star count, so they have no details.
 
 ## Sharing scores
 

@@ -14,8 +14,8 @@ local RETRY_DELAY = 0.25        -- while an inspect has to wait, check again thi
 
 local lastInspect = 0
 
--- entry: { realScore, specName, gearScore, stars, rank } (any may be nil)
--- Holding the details key adds each Gear Rank milestone and how it adds up.
+-- entry: { realScore, specName, gearScore, stars, rank, class, tree, incomplete } (any may be nil)
+-- Holding the details key adds each milestone and how it adds up.
 local function AddLines(tooltip, entry, shared)
     local showDetails = ns.DetailsKeyDown()
     if entry.realScore then
@@ -25,16 +25,8 @@ local function AddLines(tooltip, entry, shared)
         local label = "RealScore" .. (#details > 0 and (" (" .. table.concat(details, ", ") .. ")") or "")
         tooltip:AddDoubleLine(label, entry.realScore, 1, 0.82, 0, 1, 1, 1)
     end
-    if ns.db.showGearRank and entry.stars then
-        tooltip:AddDoubleLine(ns.GearRankLabel(entry.rank, showDetails), ns.StarsText(entry.stars), 1, 0.82, 0, 1, 1, 1)
-        if showDetails then
-            if entry.rank then
-                ns.AddMilestoneLines(tooltip, entry.rank, true)
-            else
-                -- Shared scores carry only the star count.
-                tooltip:AddLine("  " .. L["No milestone details in shared scores."], 0.5, 0.5, 0.5)
-            end
-        end
+    if ns.db.showGearRank then
+        ns.AddGearRankLines(tooltip, entry, showDetails, showDetails, 1, 0.82, 0)
     end
     if ns.db.showGearScore and entry.gearScore then
         tooltip:AddDoubleLine("GearScore", entry.gearScore, 1, 0.82, 0, 1, 1, 1)
@@ -160,6 +152,8 @@ local function OnUnitTooltip(tooltip)
                 gearScore = result.gearScore,
                 stars = result.rank and result.rank.stars,
                 rank = result.rank,
+                class = result.spec and result.spec.class,
+                tree = result.spec and result.spec.tree,
             })
         end
         return

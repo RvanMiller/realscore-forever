@@ -6,13 +6,17 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ### Added
 
-- Hold Alt for more details. Player tooltips list each Gear Rank milestone (hit cap, crit immunity) with its progress and how the amount adds up (gear, talents, base, and for yourself enchants and buffs), as `/rscore rank` does. The character sheet breakdown lists every weighted stat as amount x weight = points. The key can be changed to Shift or Ctrl on the settings page.
+- Epic gear milestone for every role: a star when every gear slot holds an epic item of item level 60 or more (the off hand doesn't count with a two-hander). Holding Alt lists the slots that don't count yet.
+- Hold Alt for more details. Player tooltips list each milestone (hit cap, crit immunity) with its progress and how the amount adds up (gear, talents, base, and for yourself enchants and buffs), as `/rscore rank` does. The character sheet breakdown lists every weighted stat as amount x weight = points. The key can be changed to Shift or Ctrl on the settings page.
 
 ### Changed
 
+- Gear Rank is now called Milestones.
+- Milestones show only the stars a role can reach, instead of five for everyone: tanks have 3, damage dealers 2 and healers 1 for now.
+- The Milestones line no longer disappears while another player's talent descriptions are still loading: it shows "loading", and holding Alt says why.
 - Player tooltips show scores sooner:
   - Gear is checked for loaded items every 0.1 s instead of every 0.5 s.
-  - Scores no longer wait for a second inspect when another class's talent descriptions haven't loaded. RealScore and GearScore show right away, and Gear Rank stars follow on a later hover.
+  - Scores no longer wait for a second inspect when another class's talent descriptions haven't loaded. RealScore and GearScore show right away, and milestone stars follow on a later hover.
   - Moving the mouse off a player no longer throws away an inspect that is still loading, when the player is also a group member, your target or focus, or has a nameplate.
   - Hovering a player shortly after another inspect now inspects them once allowed, instead of waiting for the next hover.
 

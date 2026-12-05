@@ -160,8 +160,9 @@ function ns.UnitKey(unit)
 end
 
 -- The cached entry for a unit, or nil:
---   { realScore, gearScore, stars, rank, specName, class, time, incomplete }
--- rank: the ns.GearRank result, for the milestone details in tooltips.
+--   { realScore, gearScore, stars, rank, specName, class, tree, time, incomplete }
+-- rank: the ns.GearRank result (Milestones), for the details in tooltips.
+-- class and tree give the role (ns.SpecRole), also when there is no rank.
 -- incomplete: some talent descriptions weren't loaded, so stars and rank are
 -- left out (they could be too low); the scores themselves don't depend on talents.
 function ns.GetCachedScore(unit)
@@ -183,6 +184,7 @@ local function CacheResult(key, result)
         rank = not incomplete and result.rank or nil,
         specName = spec.name,
         class = spec.class,
+        tree = spec.tree,
         time = GetTime(),
         incomplete = incomplete or nil,
     }
