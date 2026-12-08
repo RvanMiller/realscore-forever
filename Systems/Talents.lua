@@ -175,3 +175,20 @@ function ns:GetWeightTalents(unit, class)
     end)
     return readable and learned or nil
 end
+
+-- Every talent a unit has learned, for the inspect log (Systems/Log.lua):
+--   { { name, rank, entryID, groupID }, ... }, or nil if its talents can't be
+-- read. groupID is the talent tree (spec.trees[i].groupID). name is nil if
+-- the spell couldn't be read. For anyone but the player, call while the
+-- inspect data is still there.
+function ns:GetLearnedTalents(unit)
+    local list = {}
+    local readable = ns:ForEachTalent(unit, function(info, rank, configID)
+        local groupIDs = type(info.groupIDs) == "table" and info.groupIDs or {}
+        list[#list + 1] = {
+            name = TalentName(info, configID), rank = rank,
+            entryID = EntryOf(info), groupID = ns.Num(groupIDs[1]),
+        }
+    end)
+    return readable and list or nil
+end

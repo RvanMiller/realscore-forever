@@ -6,7 +6,7 @@ For the scoring formulas see [SCORING.md](SCORING.md). For the WoW Forever API f
 
 ## Load order and layers
 
-Files load in the order `RealScore.toc` lists them. Every file gets the shared namespace table with `local _, ns = ...`; nothing is global except `RealScoreDB` (saved variables) and the slash command.
+Files load in the order `RealScore.toc` lists them. Every file gets the shared namespace table with `local _, ns = ...`; nothing is global except `RealScoreDB` and `RealScoreLog` (saved variables) and the slash command.
 
 | Layer | Files | Role |
 |---|---|---|
@@ -36,6 +36,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Systems/GearScore.lua` | Traditional GearScore (item level based) |
 | `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
 | `Systems/Share.lua` | Sends and receives scores between RealScore users |
+| `Systems/Log.lua` | The inspect log (opt-in): saves inspected players' gear, talents and scores to `RealScoreLog` for tuning |
 | `UI/CharacterSheet.lua` | Score, stars and GearScore at the bottom-left of the character model, breakdown on hover |
 | `UI/UnitTooltip.lua` | Scores in player tooltips; inspects on mouseover |
 | `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear |
@@ -82,6 +83,7 @@ Modules talk through `ns:On(name, fn)` / `ns:Fire(name, ...)` instead of calling
 | `PLAYER_SCORE_UPDATED` (result) | `ns.playerResult` was recalculated | CharacterSheet, Share, Options |
 | `SETTINGS_CHANGED` | A setting, weight or target changed | CharacterSheet, Share, Options |
 | `DETAILS_KEY_CHANGED` | The details key (`detailsModifier`) was pressed or released | CharacterSheet, UnitTooltip (rebuild a tooltip that is up) |
+| `OTHER_SCORED` (key, result, talentList) | Another player was scored from a complete inspect, while the inspect log is on | Log |
 
 Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event frame dispatches to it. Register events that might not exist on this client with `ns:RegisterEventIfValid`.
 
@@ -95,6 +97,7 @@ Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event fra
 | `detailsModifier` | Key held for tooltip details: `"ALT"` (default), `"SHIFT"` or `"CTRL"` |
 | `weightOverrides[CLASS][tree][STAT]` | Your own stat weights, merged over `Data/Weights.lua` |
 | `milestoneTargets[CLASS][tree][id]` | Your own milestone targets, merged over `Data/Ranks.lua` |
+| `logInspects` | Whether the inspect log is on (`/realscore log on`) |
 
 New settings need a default in `Core.lua`; missing keys are filled in at `ADDON_LOADED`.
 
@@ -108,6 +111,17 @@ Inspect data (`NotifyInspect` → `INSPECT_READY`) is shared by the game's inspe
 - Mouseover inspects (`UI/UnitTooltip.lua`): out of combat, at most one every 2 s, and a player is checked again after 10 minutes. An inspect that has to wait (throttled, busy, in combat) is retried every 0.25 s while that player's tooltip stays up. The inspect reads gear through a token that keeps pointing at the player after the mouse moves on (group member, target, focus or nameplate, else `mouseover`); a result is discarded only if that token now points at someone else.
 - Gear is re-scanned every 0.1 s (up to 5 s) until every item has loaded. For other players, talent descriptions get up to 1.5 s more to load. If some still haven't, the result is cached without stars (RealScore and GearScore don't depend on talents) and the player is inspected again on a hover 5 s or more later; a second incomplete result is kept with its stars.
 - Results are cached for the session by GUID, or by name if the GUID is a secret value. Players whose GUID and name are both secret can't be cached. The cache keeps the Milestones result (rank) too, for the milestone details shown while the details key is held. Shared scores carry only the star count, so they have no details.
+
+## Inspect log
+
+An opt-in log for tuning weights and milestones from real players' gear (`/realscore log on|off|clear`, `/realscore log` for status). Addons can't write files or databases, so it is a saved variable of its own, `RealScoreLog`, that the game writes to `WTF/Account/<account>/SavedVariables/RealScore.lua` at logout or `/reload` (not after a crash).
+
+- While `logInspects` is on, `ns:GetUnitScore` also reads every learned talent (`ns:GetLearnedTalents`) before releasing the inspect, and fires `OTHER_SCORED` for results that go into the score cache (another player, all items loaded, no tree override). Your own character isn't logged.
+- Each snapshot holds who (GUID, name, realm, level, class, race, guild), where (zone), the spec, tree points and talents, the gear by slot as item strings with each item's RealScore, and what RealScore made of it: RealScore, GearScore, spec scale, stat amounts and points, the hit cap, talent hit and defense, talent weight changes, milestones and stars. It also notes the addon version and whether your own weights or targets were in use.
+- Items are stored once in `RealScoreLog.items` by item string (enchant and random suffix included), with the raw `GetItemStats` result, so snapshots can be rescored offline with other weights.
+- Seeing a player again with the same gear and talents replaces their latest snapshot (keeping when it was first seen, counting `seen`); a change adds a new one. The log stops at 3000 snapshots (`MAX_SNAPSHOTS`) to keep the file a manageable size.
+- Turning it on empties the session's score cache, so players seen earlier are inspected again on hover.
+- `tools/inspect_log_to_sqlite.py` (not packaged) rebuilds an SQLite database from one or more saved variables files: `python tools/inspect_log_to_sqlite.py <RealScore.lua> -o realscore_log.db`. Its docstring lists the tables.
 
 ## Sharing scores
 

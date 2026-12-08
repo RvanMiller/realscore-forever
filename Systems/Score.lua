@@ -417,6 +417,8 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         end
         local spec = ns:GetUnitSpec(unit) -- needs the inspect data too
         local learned = ns:GetWeightTalents(unit, spec.class) -- this too
+        -- Every learned talent, only for the inspect log (Systems/Log.lua).
+        local talentList = not isPlayer and ns.db.logInspects and ns:GetLearnedTalents(unit) or nil
         if not isPlayer then ns:DoneInspecting() end
         if treeOverride then ns.SetSpecTree(spec, treeOverride) end
         local weights, talentWeights, scale = ns.GetScoreWeights(spec, learned)
@@ -432,7 +434,10 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         }
         -- Missing items would make the scores wrong; missing talent text
         -- mostly affects the stars, which CacheResult leaves out.
-        if key and not treeOverride and scan.pending == 0 then CacheResult(key, result) end
+        if key and not treeOverride and scan.pending == 0 then
+            CacheResult(key, result)
+            if talentList then ns:Fire("OTHER_SCORED", key, result, talentList) end
+        end
         callback(result)
     end
 

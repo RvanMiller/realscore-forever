@@ -1,3 +1,6 @@
 docs/sample_addons/
 .release/
 .env
+# Inspect log exports (tools/inspect_log_to_sqlite.py)
+*.db
+__pycache__/

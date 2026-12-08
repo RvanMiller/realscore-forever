@@ -450,6 +450,50 @@ local function CmdShared()
     end
 end
 
+-- /realscore log [on|off|clear]: the inspect log (Systems/Log.lua).
+local function CmdLog(args)
+    local word = args:lower()
+    if word == "on" or word == "off" then
+        ns.SetInspectLog(word == "on")
+        ns:Print("Inspect log " .. word .. "."
+            .. (word == "on" and not ns.db.tooltipInspect
+                and " Mouseover inspects are off, so only /realscore score target is logged: /realscore toggle inspect"
+                or ""))
+        return
+    end
+    local stats = ns.InspectLogStats()
+    if word == "clear" or word == "clear yes" then
+        if not stats then return ns:Print("The inspect log is already empty.") end
+        if word == "clear" then
+            return ns:Print("This deletes " .. tostring(stats.snapshots or "every") .. " saved snapshots."
+                .. " Type /realscore log clear yes to go ahead.")
+        end
+        ns.ClearInspectLog()
+        return ns:Print("Inspect log cleared. It is saved to disk at the next /reload or logout.")
+    end
+    if word ~= "" then
+        ns:Print("Usage: /realscore log [on|off|clear]")
+        return
+    end
+
+    ns:Print("Inspect log " .. (ns.db.logInspects and "|cff00ff00on|r" or "off")
+        .. ": saves the gear, talents and scores of players you inspect, for tuning.")
+    if not stats then
+        print("  Nothing saved yet.")
+    elseif stats.schema then
+        print("  |cffff8000The saved log is from another RealScore version (schema " .. tostring(stats.schema)
+            .. "). /realscore log clear yes to start over.|r")
+    else
+        print(string.format("  %d snapshots of %d players (at most %d), %d items", stats.snapshots,
+            stats.players, stats.max, stats.items))
+        if stats.first then
+            print("  From " .. date("%Y-%m-%d %H:%M", stats.first) .. " to " .. date("%Y-%m-%d %H:%M", stats.last))
+        end
+    end
+    print("  The game writes it to WTF\\Account\\<account>\\SavedVariables\\RealScore.lua at /reload or logout.")
+    print("  /realscore log on|off - start or stop logging; /realscore log clear - delete it")
+end
+
 -- ------------------------------------------------------------
 -- Stat weights: /realscore weights [1-3], /realscore weight [1-3] <STAT> <value|reset>
 -- Without a tree number they apply to your current spec.
@@ -648,6 +692,7 @@ local commands = {
     options = CmdOptions,
     debug = CmdDebug,
     shared = CmdShared,
+    log = CmdLog,
     version = CmdVersion,
 }
 
@@ -669,6 +714,7 @@ local function PrintHelp()
     print("  /realscore debug - toggle debug output")
     print("  /realscore debug share - toggle the score sharing log (messages sent and received)")
     print("  /realscore shared - scores sent and received this session")
+    print("  /realscore log [on|off|clear] - save inspected players' gear and scores, for tuning")
     print("  /realscore version - show the addon version")
 end
 

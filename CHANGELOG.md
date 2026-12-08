@@ -7,6 +7,7 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 ### Added
 
 - `/rscore debug share` (also on the settings page) logs score sharing in chat: each message sent and received, and why one was ignored (for example another RealScore version). `/rscore shared` lists what was sent and received this session.
+- `/rscore log on` starts an inspect log: the gear, talents and scores of every player you inspect are saved with your settings, to help tune the weights. Off by default; `/rscore log` shows what has been saved and `/rscore log clear` deletes it.
 
 ### Changed
 

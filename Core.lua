@@ -18,6 +18,7 @@ local defaults = {
     detailsModifier = "ALT",   -- hold this key for more details in tooltips (ns.DETAILS_MODIFIERS)
     debug = false,
     debugShare = false,        -- log score sharing messages sent and received (Systems/Share.lua)
+    logInspects = false,       -- save inspected players to RealScoreLog (Systems/Log.lua)
 }
 
 -- ------------------------------------------------------------
@@ -84,6 +85,8 @@ end
 --   PLAYER_SCORE_UPDATED  ns.playerResult has a new score
 --   SETTINGS_CHANGED      a setting in ns.db changed
 --   DETAILS_KEY_CHANGED   the details key (ns.db.detailsModifier) was pressed or released
+--   OTHER_SCORED          another player was scored from a complete inspect while
+--                         the inspect log is on (key, result, talentList)
 -- ------------------------------------------------------------
 
 local listeners = {}

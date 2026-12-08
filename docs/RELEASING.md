@@ -21,7 +21,7 @@ Nothing is uploaded by hand, and the version in game always matches the tag.
 | CurseForge project | `## X-Curse-Project-ID:` in the TOC. |
 | Release type | The tag: `v1.2.3-alpha.1` uploads as alpha, `v1.2.3-beta.1` as beta, and `v1.2.3` as release. |
 | Changelog | The whole of `CHANGELOG.md` (`manual-changelog` in `.pkgmeta`), shown on the CurseForge file page. |
-| Zip contents | The repository minus `docs/` and dot-files (`.github`, `.pkgmeta`, `.gitignore`, ...): the Lua files, the TOC, `LICENSE`, `README.md` and `CHANGELOG.md`, inside a `RealScore/` folder. |
+| Zip contents | The repository minus `docs/`, `tools/` and dot-files (`.github`, `.pkgmeta`, `.gitignore`, ...): the Lua files, the TOC, `LICENSE`, `README.md` and `CHANGELOG.md`, inside a `RealScore/` folder. |
 
 ## Release channels
 
