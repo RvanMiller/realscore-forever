@@ -41,6 +41,10 @@ local function ShowBreakdown(owner)
             GameTooltip:AddLine("  " .. string.format(L["%s%% hit past the cap counts %d%% of its weight"],
                 ns.FormatNumber(pastCap), math.floor(score.hit.cap.keep * 100 + 0.5)), 0.5, 0.5, 0.5)
         end
+        if details and result.scale and result.scale ~= 1 then
+            GameTooltip:AddLine("  " .. string.format(L["Weights x %s to compare with other specs"],
+                string.format("%g", result.scale)), 0.5, 0.5, 0.5)
+        end
     else
         GameTooltip:AddLine(L["No spec detected: spend talent points."], 1, 0.5, 0)
     end

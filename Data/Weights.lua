@@ -12,6 +12,10 @@
 -- PARRY, BLOCK) are reported in tenths of a percent (1.5% hit = 15), so their
 -- weights are per 0.1%. DEF is per defense skill point. Stats left out count 0.
 --
+-- These units only need to hold within one spec: scores are then scaled by
+-- what the main stat costs on items (ns.SpecScale in Systems/Score.lua), so
+-- equally good gear for two specs scores about the same.
+--
 -- How items are read (Systems/Score.lua):
 --   * For specs that weight HEAL, an item's healing is the larger of its
 --     healing and spell damage (Forever's healing gear also carries spell
@@ -53,6 +57,13 @@ ns.TALENT_WEIGHTS = {
 --   something that resists more than a boss.
 -- A role without a Hit cap milestone (healers) has no cap here either.
 ns.HIT_PAST_CAP = { melee = 0, ranged = 0, tank = 0, caster = 0.25 }
+
+-- Each role's main stats (ns.SPEC_ROLES). A spec's main stat is the one of
+-- these it weights highest; its item budget (ns.STAT_BUDGET) scales the
+-- spec's scores so they compare with other specs' (ns.SpecScale).
+ns.ROLE_MAIN_STATS = {
+    melee = { "STR", "AGI" }, ranged = { "AGI" }, caster = { "SP" }, healer = { "HEAL" }, tank = { "STA" },
+}
 
 -- English talent tree names in tree order, for display when a player's talents
 -- can't be read (the game's own names are used when they can).

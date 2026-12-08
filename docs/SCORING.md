@@ -10,7 +10,7 @@ RealScore shows three numbers for a character. This document explains how each i
 
 ## RealScore
 
-RealScore = Σ (stat amount × weight) over all equipped items, rounded.
+RealScore = Σ (stat amount × weight) × spec scale over all equipped items, rounded.
 
 - **Stats** come from `C_Item.GetItemStats` for each equipped item (slots 1–18, except the shirt). The game's keys are mapped to RealScore names in `Data/Stats.lua`; unknown keys are listed under "Unrecognized stats" in `/realscore score`.
 - **Spec**: the talent tree with the most points (`Systems/Spec.lua`). With no points spent or two trees tied there is no spec and no RealScore; `/realscore score 1-3` scores as a chosen tree.
@@ -28,9 +28,24 @@ RealScore = Σ (stat amount × weight) over all equipped items, rounded.
   - Mental Dexterity (Shaman, new in WoW Forever): attack power equal to 33 / 66 / 100% of Intellect. With 3 ranks an Enhancement Shaman's Intellect weight is 0.15 + 1 × 0.5 (AP) = 0.65. Confirmed (the talent is found by name in game).
   - `/realscore weights` and `/realscore score` show what talents added.
 - **Not counted:** enchants (`GetItemStats` ignores them), item set bonuses, base stats, other talents and buffs. RealScore rates gear, not character-sheet totals.
-- **Comparing:** scores compare well within one spec. Across specs they only compare roughly, because each spec's weights use its own units.
+- **Comparing:** scores are meant to compare across specs as well as within one: equal scores mean equally well geared for their spec (see Spec scale below), not equal damage or healing. If one spec in good gear still scores far behind, that is more likely the game's class balance than RealScore.
 
 The starting weights are rough Classic-era estimates and need tuning with real characters.
+
+### Spec scale
+
+Weights are written in each spec's own units (its main stat = 1.0), but main stats don't cost items the same: an item of a given level carries about twice as much healing as Strength. Unscaled, a healer would score about twice as much as a warrior in equally good gear. So each spec's weights are multiplied by one scale factor (`ns.SpecScale` in `Systems/Score.lua`):
+
+`spec scale = item budget of the main stat ÷ the main stat's weight`
+
+- **Main stat:** the role's main stat (`ns.ROLE_MAIN_STATS` in `Data/Weights.lua`) the spec weights highest: Strength or Agility for melee, Agility for ranged, spell damage for casters, healing for healers, Stamina for tanks.
+- **Item budget** (`ns.STAT_BUDGET` in `Data/Stats.lua`): what one point costs an item, with Strength = 1. Strength, Agility, Stamina, Intellect and Spirit 1; spell damage 0.86; healing 0.45. Classic-era estimates, unconfirmed in Forever.
+- The result: a score is the item budget spent on what the spec wants. Melee, ranged and tank scores are unchanged (scale 1), casters × 0.86, healers × 0.45.
+- The user's own main-stat weight counts: setting healing to 2 scales the spec by 0.225, so the other weights become relatively smaller instead of the score doubling.
+- Score breakdowns (`/realscore score`, the character sheet with Alt) show the weights already scaled, so amount × weight = points still adds up. `/realscore weights` shows the weights as written, and the scale.
+- Talents that raise a weight (`ns.TALENT_WEIGHTS`) don't change the scale.
+
+**Checking the scales with reference gear (to do).** The item budget model misses things: weapon DPS isn't budgeted like other stats, physical specs lose hit past the cap, and Forever may have changed what healing and spell damage cost. The check is to score a reference set per spec (pre-raid best in slot, and a raid best-in-slot set) and see whether those land close together across specs; if a role sits well above or below, adjust its budget. The same reference sets could later drive best-in-slot milestones (below).
 
 ### Item tooltips
 
@@ -75,6 +90,7 @@ Healers have only the epic gear milestone so far.
 - Healers: healing and MP5 thresholds
 - Melee and tanks: Expertise cap, once its unit is known
 - Tanks: an effective-health threshold (stamina and armor)
+- Everyone: best-in-slot milestones. A star when the gear's RealScore is within reach of the spec's pre-raid best-in-slot set (e.g. 90% of it), and another for its raid best-in-slot set. Needs a reference item list per spec, scored the same way, which also serves to check the spec scales.
 
 ## GearScore
 
@@ -96,5 +112,6 @@ If WoW Forever rescaled item levels, its GearScore range will differ from other 
 - The key for hit "for ranged attacks only" (assumed `ITEM_MOD_HIT_RANGED_RATING(_SHORT)`).
 - Whether defense on items is defense skill, and whether 440 total defense makes a tank crit-immune in Forever.
 - What `GetHitModifier` returns in Forever: the full total or only the part not from gear (`/realscore diag`).
-- Whether scores look sensible across characters and specs (weight calibration).
+- Whether scores look sensible across characters and specs (weight calibration and spec scales).
+- What healing and spell damage cost items in Forever (the spec scales use Classic's 0.45 and 0.86).
 - Whether Forever rescaled item levels (GearScore range).

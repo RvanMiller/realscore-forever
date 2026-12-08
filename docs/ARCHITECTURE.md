@@ -114,7 +114,7 @@ Inspect data (`NotifyInspect` → `INSPECT_READY`) is shared by the game's inspe
 `Systems/Share.lua` sends your own score to other RealScore users over the hidden addon message channel (prefix `RealScore`), to your guild and your group (party, raid or instance):
 
 - At login, when your score changes, and when someone joins your group. At most one message per channel every 15 s; a delayed message carries the latest score.
-- Message: `1:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<stars or ->`. The stars field was added later and may be missing. Anything malformed is ignored.
+- Message: `2:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<stars or ->`. The stars field was added later and may be missing. Anything malformed is ignored, and so is any other protocol number: protocol 1 (0.1.0-beta.2 and earlier) sent RealScores without the spec scale.
 - Stored by sender name (`Ambiguate(sender, "none")`) in `ns.sharedScores`.
 - A shared score is whatever the other player's addon reports, so tooltips label it "shared", and a score from an inspect always takes its place.
 

@@ -17,6 +17,7 @@ local defaults = {
     shareScores = true,        -- send/receive scores with other RealScore users
     detailsModifier = "ALT",   -- hold this key for more details in tooltips (ns.DETAILS_MODIFIERS)
     debug = false,
+    debugShare = false,        -- log score sharing messages sent and received (Systems/Share.lua)
 }
 
 -- ------------------------------------------------------------

@@ -13,6 +13,7 @@ local CHECKBOXES = {
     { key = "showGearScore", label = "Also show the traditional GearScore (item level based)" },
     { key = "shareScores", label = "Share scores with other RealScore users (group and guild)" },
     { key = "debug", label = "Show debug messages in chat" },
+    { key = "debugShare", label = "Show score sharing messages in chat (sent and received)" },
 }
 
 local panel = CreateFrame("Frame")

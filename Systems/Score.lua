@@ -39,6 +39,7 @@ end
 -- ------------------------------------------------------------
 
 local mergedWeights = {} -- [CLASS .. tree] = merged table
+local scaledWeights = setmetatable({}, { __mode = "k" }) -- [weights] = weights x spec scale
 
 -- The user's weight overrides for a class/tree, or nil. create = make the table.
 function ns.GetWeightOverrides(class, tree, create)
@@ -62,6 +63,7 @@ end
 -- Call after changing overrides: rebuilds weights and rescores.
 function ns.WeightsChanged()
     wipe(mergedWeights)
+    wipe(scaledWeights)
     wipe(ns.scoreCache) -- others' cached scores used the old weights
     ns:RefreshPlayerScore()
     ns:Fire("SETTINGS_CHANGED")
@@ -125,6 +127,48 @@ function ns.GetWeights(spec, learned)
         mergedWeights[cacheKey] = weights
     end
     return mergedWeights[cacheKey], changes
+end
+
+-- ------------------------------------------------------------
+-- Spec scale: makes scores compare across specs. Weights are in each spec's
+-- own units (its main stat = 1.0), but main stats cost items different
+-- amounts: an item carries about twice as much healing as Strength. Scaling
+-- by the main stat's item budget (ns.STAT_BUDGET) puts every spec's score in
+-- item budget spent on what the spec wants, so equally good gear for two
+-- specs scores about the same.
+-- ------------------------------------------------------------
+
+-- The scale for a spec's scores, and its main stat (ns.ROLE_MAIN_STATS).
+-- Uses the weights before talents, the user's own included: raising the
+-- main stat's weight scales the rest down instead of inflating the score.
+-- Returns 1, nil if the spec has no main stat.
+function ns.SpecScale(spec)
+    local weights = BaseWeights(spec)
+    local candidates = weights and ns.ROLE_MAIN_STATS[ns.SpecRole(spec) or ""]
+    local main, best = nil, 0
+    for _, stat in ipairs(candidates or {}) do
+        local weight = weights[stat] or 0
+        if weight > best and ns.STAT_BUDGET[stat] then main, best = stat, weight end
+    end
+    if not main then return 1, nil end
+    return ns.STAT_BUDGET[main] / best, main
+end
+
+-- The weights a spec's score uses: ns.GetWeights x ns.SpecScale.
+-- Returns weights, the talent changes (ns.TalentWeightChanges, unscaled) and
+-- the scale; nil if the spec has no weights.
+function ns.GetScoreWeights(spec, learned)
+    local weights, changes = ns.GetWeights(spec, learned)
+    if not weights then return nil end
+    local scale = ns.SpecScale(spec)
+    if scale == 1 then return weights, changes, scale end
+    local scaled = scaledWeights[weights]
+    if not scaled then
+        scaled = {}
+        for stat, weight in pairs(weights) do scaled[stat] = weight * scale end
+        scaledWeights[weights] = scaled
+    end
+    return scaled, changes, scale
 end
 
 -- RealScore stats of one item, ready to weigh (applies the healer rule).
@@ -349,9 +393,10 @@ end
 
 -- Scores a unit's gear for its spec: the player directly, anyone else after
 -- inspecting them. treeOverride (1-3, optional) scores as that talent tree.
--- callback(result) with result = { unit, spec, scan, weights, talentWeights, score, gearScore, rank, talents }
+-- callback(result) with result = { unit, spec, scan, weights, talentWeights, scale, score, gearScore, rank, talents }
 -- (rank: ns.GearRank, nil if the spec has no milestones; talents: ns:GetTalentBonuses;
--- talentWeights: what talents added to weights, from ns.TalentWeightChanges)
+-- weights: already x scale, from ns.GetScoreWeights;
+-- talentWeights: what talents added to weights before scaling, from ns.TalentWeightChanges)
 -- or { unit, error = "reason" }. score is nil if there is no spec or no weights;
 -- gearScore (traditional, item level based) is always set.
 function ns:GetUnitScore(unit, treeOverride, callback)
@@ -374,7 +419,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         local learned = ns:GetWeightTalents(unit, spec.class) -- this too
         if not isPlayer then ns:DoneInspecting() end
         if treeOverride then ns.SetSpecTree(spec, treeOverride) end
-        local weights, talentWeights = ns.GetWeights(spec, learned)
+        local weights, talentWeights, scale = ns.GetScoreWeights(spec, learned)
         local score = weights and ns.ScoreGear(scan, weights, ns.ScoreHitCap(spec, talents)) or nil
         local gearScore = ns.ScanGearScore(scan, spec.class)
         local level = ns.Num(ns.Call(UnitLevel, unit))
@@ -383,7 +428,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         })
         local result = {
             unit = unit, spec = spec, scan = scan, weights = weights, talentWeights = talentWeights,
-            score = score, gearScore = gearScore, rank = rank, talents = talents,
+            scale = scale, score = score, gearScore = gearScore, rank = rank, talents = talents,
         }
         -- Missing items would make the scores wrong; missing talent text
         -- mostly affects the stars, which CacheResult leaves out.

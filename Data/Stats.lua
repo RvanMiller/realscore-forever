@@ -139,6 +139,18 @@ function ns.StatName(key)
     return nil
 end
 
+-- Item budget: what one point of a stat costs an item, in points of a primary
+-- stat (Strength = 1). Items of the same level and quality have about the same
+-- budget whatever stats they carry, which is what lets scores compare across
+-- specs (ns.SpecScale in Systems/Score.lua). Only main stats
+-- (ns.ROLE_MAIN_STATS) are used for now.
+-- Classic-era estimates; unconfirmed for WoW Forever.
+ns.STAT_BUDGET = {
+    STR = 1, AGI = 1, STA = 1, INT = 1, SPI = 1,
+    SP = 0.86,   -- spell damage, all schools
+    HEAL = 0.45, -- healing: an item carries about twice as much as Strength
+}
+
 -- English labels for RealScore stats (translated through ns.L, see ns.ScoreStatLabel).
 ns.SCORE_STAT_LABELS = {
     STR = "Strength", AGI = "Agility", STA = "Stamina", INT = "Intellect", SPI = "Spirit",

@@ -2,6 +2,17 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- `/rscore debug share` (also on the settings page) logs score sharing in chat: each message sent and received, and why one was ignored (for example another RealScore version). `/rscore shared` lists what was sent and received this session.
+
+### Changed
+
+- RealScores now compare across specs. Each spec's score is scaled by what its main stat costs on items, so equally good gear scores about the same for every spec. Healers' scores are 0.45 of what they were and casters' 0.86; melee, ranged and tank scores are unchanged. `/realscore weights` shows a spec's scale, and score breakdowns show the scaled weights.
+- Shared scores use a new message version, so scores from 0.1.0-beta.2 and earlier (not scaled) are no longer shown, and those versions don't show yours.
+
 ## 0.1.0-beta.2 (2026-12-05)
 
 ### Added

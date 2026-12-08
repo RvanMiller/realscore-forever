@@ -52,6 +52,8 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore gs` | Show or hide the traditional GearScore |
 | `/rscore options` | Open the settings page |
 | `/rscore debug` | Debug messages in chat |
+| `/rscore debug share` | Log score sharing in chat: each message sent and received, and why one was ignored |
+| `/rscore shared` | The scores sent and received this session |
 | `/rscore diag` | Raw hit, defense and talent values, for checking Milestones |
 | `/rscore version` | The addon version |
 
@@ -73,12 +75,13 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 - [ ] Melee and tanks: the Expertise cap, once Forever's Expertise unit is known.
 - [ ] Tanks: an effective-health threshold (stamina and armor).
 - [ ] Feral Druids: separate cat (melee) and bear (tank) milestones. The tree counts as melee for now.
+- [ ] Best-in-slot milestones: a star for gear within reach of the spec's pre-raid best-in-slot set (e.g. 90% of its RealScore), and another for its raid best-in-slot set.
 
 **Scoring**
 
+- [ ] Check the spec scales against reference gear (pre-raid and raid best-in-slot sets per spec), and confirm Forever's item budget for healing and spell damage.
 - [ ] Count enchants. The game's item stats leave them out, so they need reading from the item's tooltip.
 - [ ] Count item set bonuses.
-- [ ] Make hit past the cap worth little or nothing in RealScore.
 - [ ] Item tooltips: compare an off-hand when you wear a two-hander, and skip items your class can't use.
 - [ ] Read talents in game languages other than English.
 
@@ -108,7 +111,7 @@ You need WoW Forever installed, git, and an editor. VS Code with a Lua language 
 - After editing a `.lua` file, type `/reload` in game.
 - After adding a file or changing `RealScore.toc`, restart the game: the TOC is only read at startup.
 - Show Lua errors with `/console scriptErrors 1`, or use an error-catching addon such as BugSack.
-- `/rscore debug` logs talent changes, inspects and shared scores. `/rscore score items`, `/rscore item <link>` and `/rscore diag` show the raw numbers behind a score.
+- `/rscore debug` logs talent changes and inspects; `/rscore debug share` logs score sharing, and `/rscore shared` lists what was sent and received. In a guild your own messages come back to you, so "Heard our own message on GUILD" confirms sending works. `/rscore score items`, `/rscore item <link>` and `/rscore diag` show the raw numbers behind a score.
 
 There is no automated test suite or Lua interpreter in the project; changes are tested in game. When a change touches scoring or inspecting, check:
 

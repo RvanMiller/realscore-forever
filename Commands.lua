@@ -240,9 +240,15 @@ local function CmdScore(args)
                 .. ": " .. ns.FormatNumber(pastCap) .. "% of the gear's hit is past it and counts "
                 .. math.floor(cap.keep * 100 + 0.5) .. "% of its weight|r")
         end
+        local scale = result.scale or 1
         for _, change in ipairs(result.talentWeights or {}) do
             print("  |cff999999" .. change.name .. " (rank " .. change.rank .. ") adds "
-                .. string.format("%g", change.add) .. " to the " .. ScoreStatLabel(change.stat) .. " weight|r")
+                .. string.format("%g", change.add * scale) .. " to the " .. ScoreStatLabel(change.stat) .. " weight|r")
+        end
+        if scale ~= 1 then
+            local _, main = ns.SpecScale(spec)
+            print(string.format("  |cff999999Weights are x %g, what %s costs on items, so scores compare across specs|r",
+                scale, ScoreStatLabel(main)))
         end
 
         -- Recognized stats that count 0 for this spec
@@ -403,10 +409,45 @@ local function CmdToggle(args)
     ns:Fire("SETTINGS_CHANGED")
 end
 
-local function CmdDebug()
-    ns.db.debug = not ns.db.debug
-    ns:Print("Debug " .. (ns.db.debug and "on" or "off") .. ".")
+-- /realscore debug [share]: general debug output, or the score sharing log.
+local function CmdDebug(args)
+    if args:lower() == "share" then
+        ns.db.debugShare = not ns.db.debugShare
+        ns:Print("Score sharing log " .. (ns.db.debugShare and "on" or "off") .. "."
+            .. (ns.db.debugShare and not ns.db.shareScores and " Sharing itself is off: /realscore toggle share" or ""))
+    else
+        ns.db.debug = not ns.db.debug
+        ns:Print("Debug " .. (ns.db.debug and "on" or "off") .. ".")
+    end
     ns:Fire("SETTINGS_CHANGED")
+end
+
+local function Ago(time)
+    return string.format("%.0f s ago", GetTime() - time)
+end
+
+-- /realscore shared: what score sharing sent and received this session.
+local function CmdShared()
+    ns:Print("Score sharing is " .. (ns.db.shareScores and "on" or "off")
+        .. ", log " .. (ns.db.debugShare and "on" or "off (/realscore debug share)") .. ".")
+    local channels = {}
+    for channel in pairs(ns.shareSent) do channels[#channels + 1] = channel end
+    table.sort(channels)
+    if #channels == 0 then print("  Sent: nothing yet") end
+    for _, channel in ipairs(channels) do
+        local sent = ns.shareSent[channel]
+        print("  Sent to " .. channel .. " " .. Ago(sent.time) .. ": " .. sent.message .. " (" .. sent.result .. ")")
+    end
+    local names = {}
+    for name in pairs(ns.sharedScores) do names[#names + 1] = name end
+    table.sort(names)
+    if #names == 0 then print("  Received: nothing yet") end
+    for _, name in ipairs(names) do
+        local entry = ns.sharedScores[name]
+        print(string.format("  From %s on %s %s: %s %s, RealScore %s, GearScore %d, %s stars", name,
+            entry.channel or "?", Ago(entry.time), entry.specName or "no spec", entry.class,
+            tostring(entry.realScore or "-"), entry.gearScore, tostring(entry.stars or "-")))
+    end
 end
 
 -- ------------------------------------------------------------
@@ -470,6 +511,11 @@ local function CmdWeights(args)
         end
         if fromTalents[name] then line = line .. " |cff999999(" .. fromTalents[name] .. ")|r" end
         print(line)
+    end
+    local scale, main = ns.SpecScale({ class = class, tree = tree })
+    if main then
+        print(string.format("  Main stat: %s. Scores use these weights x %g (what %s costs on items),"
+            .. " so scores compare across specs.", ns.ScoreStatLabel(main), scale, ns.ScoreStatLabel(main)))
     end
     print("  Change one with /realscore weight <STAT> <value>, e.g. /realscore weight HIT 1.6")
 end
@@ -601,6 +647,7 @@ local commands = {
     diag = CmdDiag,
     options = CmdOptions,
     debug = CmdDebug,
+    shared = CmdShared,
     version = CmdVersion,
 }
 
@@ -620,6 +667,8 @@ local function PrintHelp()
     print("  /realscore cap [1-3] <hit|defense> <value|reset> - change a milestone target")
     print("  /realscore options - open the settings page")
     print("  /realscore debug - toggle debug output")
+    print("  /realscore debug share - toggle the score sharing log (messages sent and received)")
+    print("  /realscore shared - scores sent and received this session")
     print("  /realscore version - show the addon version")
 end
 
