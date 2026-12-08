@@ -144,11 +144,16 @@ end
 -- budget whatever stats they carry, which is what lets scores compare across
 -- specs (ns.SpecScale in Systems/Score.lua). Only main stats
 -- (ns.ROLE_MAIN_STATS) are used for now.
--- Classic-era estimates; unconfirmed for WoW Forever.
+--
+-- Spell damage and healing are 1 for now, so every spec's scale is 1. Their
+-- Classic-era costs (spell damage 0.86, healing 0.45) scaled healers and
+-- casters down, but they already scored well below physical specs in game:
+-- weapon DPS (weighted 3+ per point) dominates physical scores and isn't
+-- budgeted here. To be set again from inspect logs of comparable gear.
 ns.STAT_BUDGET = {
     STR = 1, AGI = 1, STA = 1, INT = 1, SPI = 1,
-    SP = 0.86,   -- spell damage, all schools
-    HEAL = 0.45, -- healing: an item carries about twice as much as Strength
+    SP = 1,   -- spell damage, all schools (Classic cost about 0.86)
+    HEAL = 1, -- healing (Classic cost about 0.45: an item carries about twice as much as Strength)
 }
 
 -- English labels for RealScore stats (translated through ns.L, see ns.ScoreStatLabel).

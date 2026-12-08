@@ -5,7 +5,7 @@ RealScore shows three numbers for a character. This document explains how each i
 | | Answers | Source |
 |---|---|---|
 | **RealScore** | How strong is this gear for this spec? | `Systems/Score.lua`, `Data/Weights.lua` |
-| **Milestones** (a star each) | Has this character reached the milestones that matter for this role (hit cap, crit immunity, epic gear, raid attunements, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
+| **Milestones** (a star each) | Has this character reached the milestones that matter for this role (hit cap, crit immunity, raid attunements, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
 | **GearScore** | The traditional item-level score other addons show | `Systems/GearScore.lua` |
 
 ## RealScore
@@ -24,6 +24,7 @@ RealScore = Σ (stat amount × weight) × spec scale over all equipped items, ro
   - Healers: an item's healing is the larger of its healing and spell damage (Forever's healing gear also carries spell damage).
   - Weapon DPS counts by slot: `MH_DPS`, `OH_DPS`, `RANGED_DPS`.
 - **Hit cap:** gear hit counts in full only up to the hit cap. The cap is the Hit cap milestone's target (8% physical, 17% casters, or your own from `/realscore cap`), and hit from talents fills it first: with 2% from talents, gear needs 6%. Hit past the cap keeps a share of its weight, by role (`ns.HIT_PAST_CAP` in `Data/Weights.lua`): melee, ranged and tanks 0, casters 0.25 (landing a key spell on something that resists more than a boss). Every point of the gear's hit loses the same share, so each item keeps its part. Healers have no hit cap.
+  - Specs that also cast damage spells (`ns.HIT_SPELL_CAP_SPECS`) keep more of it up to the caster hit cap (the Hit cap milestone's default caster target, 17%), since hit is one stat in Forever and still helps their spells there; past the caster cap the role's share applies. Enhancement Shaman (shocks, Lightning Bolt) keeps 0.3, a guess to tune. Example: 14% hit from talents (Tidal Focus 5 ranks, Maelstrom Weapon 5 ranks, both confirmed) and 7% from gear: the first 3% of the gear's hit counts 0.3 of its weight, the other 4% nothing, so 13% of the gear's hit weight is kept overall.
 - **Talents that convert stats** (`ns.TALENT_WEIGHTS` in `Data/Weights.lua`) raise a weight for whoever has learned them: the talent's share × the weight of the stat it gives is added to the stat it reads. Learned talents are found by their English name.
   - Mental Dexterity (Shaman, new in WoW Forever): attack power equal to 33 / 66 / 100% of Intellect. With 3 ranks an Enhancement Shaman's Intellect weight is 0.15 + 1 × 0.5 (AP) = 0.65. Confirmed (the talent is found by name in game).
   - `/realscore weights` and `/realscore score` show what talents added.
@@ -34,18 +35,18 @@ The starting weights are rough Classic-era estimates and need tuning with real c
 
 ### Spec scale
 
-Weights are written in each spec's own units (its main stat = 1.0), but main stats don't cost items the same: an item of a given level carries about twice as much healing as Strength. Unscaled, a healer would score about twice as much as a warrior in equally good gear. So each spec's weights are multiplied by one scale factor (`ns.SpecScale` in `Systems/Score.lua`):
+Weights are written in each spec's own units (its main stat = 1.0), but main stats don't cost items the same: in Classic, an item of a given level carries about twice as much healing as Strength. In theory a healer would then score about twice as much as a warrior in equally good gear (in game they score less, see below). So each spec's weights are multiplied by one scale factor (`ns.SpecScale` in `Systems/Score.lua`):
 
 `spec scale = item budget of the main stat ÷ the main stat's weight`
 
 - **Main stat:** the role's main stat (`ns.ROLE_MAIN_STATS` in `Data/Weights.lua`) the spec weights highest: Strength or Agility for melee, Agility for ranged, spell damage for casters, healing for healers, Stamina for tanks.
-- **Item budget** (`ns.STAT_BUDGET` in `Data/Stats.lua`): what one point costs an item, with Strength = 1. Strength, Agility, Stamina, Intellect and Spirit 1; spell damage 0.86; healing 0.45. Classic-era estimates, unconfirmed in Forever.
-- The result: a score is the item budget spent on what the spec wants. Melee, ranged and tank scores are unchanged (scale 1), casters × 0.86, healers × 0.45.
-- The user's own main-stat weight counts: setting healing to 2 scales the spec by 0.225, so the other weights become relatively smaller instead of the score doubling.
+- **Item budget** (`ns.STAT_BUDGET` in `Data/Stats.lua`): what one point costs an item, with Strength = 1. **Every main stat is 1 for now, so every spec's scale is 1.** Classic-era costs would be spell damage 0.86 and healing 0.45, but with them healers (× 0.45) and casters (× 0.86) scored even further below physical specs than they already did in game. The theory misses what drives physical scores (see the reference-gear check below), so the costs wait for real data.
+- The result: a score is the item budget spent on what the spec wants.
+- The user's own main-stat weight counts: setting healing to 2 scales the spec by 0.5, so the other weights become relatively smaller instead of the score doubling.
 - Score breakdowns (`/realscore score`, the character sheet with Alt) show the weights already scaled, so amount × weight = points still adds up. `/realscore weights` shows the weights as written, and the scale.
 - Talents that raise a weight (`ns.TALENT_WEIGHTS`) don't change the scale.
 
-**Checking the scales with reference gear (to do).** The item budget model misses things: weapon DPS isn't budgeted like other stats, physical specs lose hit past the cap, and Forever may have changed what healing and spell damage cost. The check is to score a reference set per spec (pre-raid best in slot, and a raid best-in-slot set) and see whether those land close together across specs; if a role sits well above or below, adjust its budget. The same reference sets could later drive best-in-slot milestones (below).
+**Checking the scales with reference gear (to do).** The item budget model misses things: weapon DPS isn't budgeted like other stats (physical specs weight it 3.0–3.5 per point, so a 45 DPS main hand is worth about 135 points, more than most armor pieces, while a healer's or caster's weapon carries healing or spell damage), healers' and casters' secondary stats such as Intellect are weighted well below what they cost an item, physical specs lose hit past the cap, and Forever may have changed what healing and spell damage cost. Inspect logs (`/rscore log on`) of similarly geared players across roles are the data for this. The check is to score a reference set per spec (pre-raid best in slot, and a raid best-in-slot set) and see whether those land close together across specs; if a role sits well above or below, adjust its budget. The same reference sets could later drive best-in-slot milestones (below).
 
 ### Item tooltips
 
@@ -60,7 +61,7 @@ Not handled yet: an off-hand while you wear a two-hander, and items your class c
 
 ## Milestones
 
-One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 4, damage dealers 3, healers 2 for now). They show whether the gear has reached the caps that matter, and whether the character is attuned to the raids; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
+One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). They show whether the gear has reached the caps that matter, and whether the character is attuned to the raids; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
 
 - **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
@@ -76,14 +77,11 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 | Hit cap | melee, ranged, tank | 8% hit | Confirmed (WoW Forever cap) |
 | Hit cap | caster | 17% hit | Confirmed (WoW Forever cap) |
 | Crit immunity | tank | 440 defense (300 base at level 60 + 140) | Classic's number against level 63 bosses; unconfirmed in Forever |
-| Epic gear | all | Every gear slot epic, item level 60+ | Fixed target; a "raid geared" marker |
 | Raid attunements | all | Attuned to every raid in `ns.ATTUNEMENTS` (Onyxia's Lair for now) | Fixed target |
 
 Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
 
-**Epic gear** isn't a stat total: every gear slot (ranged and relic included) must hold an epic item of item level 60 or more. The off hand doesn't count while the main hand is two-handed. Progress counts slots ("15 / 16 slots"); the details add nothing more. Its target can't be changed with `/realscore cap`.
-
-**Raid attunements** isn't about gear either: a star when the character is attuned to every raid in `ns.ATTUNEMENTS` (`Data/Ranks.lua`). An attunement is done when any of its quests is completed: for Onyxia's Lair, Drakefire Amulet (6502, Alliance) or Blood of the Black Dragon Champion (6602, Horde). Progress counts raids ("0 / 1 raids"), and the details name the raids still missing.
+**Raid attunements** isn't a stat total: a star when the character is attuned to every raid in `ns.ATTUNEMENTS` (`Data/Ranks.lua`). An attunement is done when any of its quests is completed: for Onyxia's Lair, Drakefire Amulet (6502, Alliance) or Blood of the Black Dragon Champion (6602, Horde). Progress counts raids ("0 / 1 raids"), and the details name the raids still missing.
 
 - Yourself: `C_QuestLog.IsQuestFlaggedCompleted`, checked again when you turn in an attunement quest.
 - Other players: their quests can't be read through an inspect. Two sources:
@@ -93,7 +91,7 @@ Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of 
   - For anyone else the milestone is "unknown": it gives no star, but still counts toward the role's number of stars.
 - Adding a raid: add an entry with a new `flag` (2, 4, 8, ...) to `ns.ATTUNEMENTS`, with its quest IDs and Attune's step keys for it (`AttuneData.lua` in Attune: the "Turn In" step of the final quest and the "End" step). Never change or reuse a flag: other RealScore versions read them. A version that doesn't know a raid yet sends it as unknown, not as missing.
 
-Healers have only the epic gear and raid attunements milestones so far.
+Healers have only the raid attunements milestone so far.
 
 ### Ideas for the next milestones
 
@@ -124,5 +122,5 @@ If WoW Forever rescaled item levels, its GearScore range will differ from other 
 - Whether defense on items is defense skill, and whether 440 total defense makes a tank crit-immune in Forever.
 - What `GetHitModifier` returns in Forever: the full total or only the part not from gear (`/realscore diag`).
 - Whether scores look sensible across characters and specs (weight calibration and spec scales).
-- What healing and spell damage cost items in Forever (the spec scales use Classic's 0.45 and 0.86).
+- What each spec's scale should be (all 1 for now; Classic's item costs, healing 0.45 and spell damage 0.86, made healers and casters score even lower).
 - Whether Forever rescaled item levels (GearScore range).

@@ -1,7 +1,7 @@
 -- RealScore: Milestones (called Gear Rank in the code).
 --
 -- One star for each milestone the player reaches (hit cap, crit immunity,
--- epic gear, raid attunements, ...). Which milestones count depends on the spec's
+-- raid attunements, ...). Which milestones count depends on the spec's
 -- role, so roles have different numbers of stars: only milestones the role
 -- can reach are shown (tanks have the most, healers the fewest for now).
 --
@@ -10,10 +10,6 @@
 -- buffs can't be seen there). Stat targets can be changed per spec in game:
 -- /realscore cap [1-3] <name> <value>.
 local _, ns = ...
-
--- Epic gear milestone: every slot epic (or better) and at least this item level.
-ns.EPIC_QUALITY = 4
-ns.EPIC_MIN_ITEM_LEVEL = 60
 
 -- Role of each talent tree, in the tree order of ns.TREE_NAMES.
 --   melee, ranged, caster : damage dealers
@@ -72,9 +68,6 @@ ns.ROLE_LABELS = {
 --     the same hit total is compared with the caster or the physical cap.
 --   Crit immunity 440 defense: Classic's number at level 60 against level 63
 --     bosses (300 base + 140). Unconfirmed in Forever.
---   Epic gear: every gear slot (ns.GEAR_SLOTS, ranged/relic included) holds an
---     epic item of item level 60 or more; the off hand doesn't count while the
---     main hand is two-handed. Roughly "raid geared".
 --   Raid attunements: attuned to every raid in ns.ATTUNEMENTS (below).
 
 -- Raid attunements, for the Raid attunements milestone. Each:
@@ -130,32 +123,6 @@ ns.MILESTONES = {
             local base, bonus = ns.Call(UnitDefense, "player")
             base = ns.Num(base)
             return base and (base + (ns.Num(bonus) or 0)) or nil
-        end,
-    },
-    {
-        id = "EPIC_GEAR", label = "Epic gear", suffix = " slots",
-        targets = { melee = true, ranged = true, caster = true, tank = true, healer = true },
-        doneText = "every slot is epic, item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+",
-        missingText = "not epic (item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+) yet",
-        check = function(scan)
-            local bySlot = {}
-            for _, item in ipairs(scan.items) do bySlot[item.slot] = item end
-            local mainHand = bySlot[16]
-            local twoHanded = mainHand and mainHand.equipLoc == "INVTYPE_2HWEAPON"
-            local amount, target, missing = 0, 0, {}
-            for _, slot in ipairs(ns.GEAR_SLOTS) do
-                if not (slot.id == 17 and twoHanded) then
-                    target = target + 1
-                    local item = bySlot[slot.id]
-                    if item and (item.quality or 0) >= ns.EPIC_QUALITY
-                        and (item.itemLevel or 0) >= ns.EPIC_MIN_ITEM_LEVEL then
-                        amount = amount + 1
-                    else
-                        missing[#missing + 1] = slot.label
-                    end
-                end
-            end
-            return amount, target, missing
         end,
     },
     {

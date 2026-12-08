@@ -135,7 +135,8 @@ end
 -- amounts: an item carries about twice as much healing as Strength. Scaling
 -- by the main stat's item budget (ns.STAT_BUDGET) puts every spec's score in
 -- item budget spent on what the spec wants, so equally good gear for two
--- specs scores about the same.
+-- specs scores about the same. Every budget is 1 for now, so every scale is
+-- 1 until the budgets are set from in-game data (see ns.STAT_BUDGET).
 -- ------------------------------------------------------------
 
 -- The scale for a spec's scores, and its main stat (ns.ROLE_MAIN_STATS).
@@ -184,7 +185,8 @@ end
 
 -- ------------------------------------------------------------
 -- Hit cap: gear hit counts in full up to the spec's hit cap, and past it
--- only ns.HIT_PAST_CAP[role] of its weight (Data/Weights.lua).
+-- only ns.HIT_PAST_CAP[role] of its weight (Data/Weights.lua). Specs in
+-- ns.HIT_SPELL_CAP_SPECS keep more of it up to the caster hit cap.
 -- ------------------------------------------------------------
 
 -- The hit cap for scoring a spec, or nil if its role has no Hit cap milestone.
@@ -194,7 +196,11 @@ end
 --     talents = 2                 what talents give, in percent
 --     scale  = 10                 stat units per percent (items report tenths)
 --     room   = 60                 what gear can add before the cap, in stat units
---     keep   = 0                  share of its weight hit past the cap keeps }
+--     keep   = 0                  share of its weight hit past the cap keeps
+--   For specs in ns.HIT_SPELL_CAP_SPECS, also:
+--     spellTarget = 17            the caster hit cap, in percent
+--     spellRoom   = 150           what gear can add before it, in stat units
+--     spellKeep   = 0.3           share kept between the two caps }
 function ns.ScoreHitCap(spec, talents)
     local list, role = ns.SpecMilestones(spec)
     for _, entry in ipairs(list) do
@@ -203,21 +209,36 @@ function ns.ScoreHitCap(spec, talents)
             local stats = { [milestone.stat] = true }
             for _, stat in ipairs(milestone.roleStats and milestone.roleStats[role] or {}) do stats[stat] = true end
             local fromTalents = talents and milestone.talent(talents, role) or 0
-            return {
+            local cap = {
                 stats = stats, target = entry.target, talents = fromTalents, scale = milestone.scale,
                 room = math.max(0, (entry.target - fromTalents) * milestone.scale),
                 keep = ns.HIT_PAST_CAP[role] or 0,
             }
+            local spellKeep = (ns.HIT_SPELL_CAP_SPECS[spec.class] or {})[spec.tree]
+            local spellTarget = milestone.targets.caster
+            if spellKeep and spellTarget and role ~= "caster" then
+                cap.spellTarget, cap.spellKeep = spellTarget, spellKeep
+                cap.spellRoom = math.max(0, (spellTarget - fromTalents) * milestone.scale)
+            end
+            return cap
         end
     end
     return nil
+end
+
+-- How much of `over` (gear hit past the cap, in stat units) still counts:
+-- spellKeep of it up to the caster cap, keep of the rest.
+local function KeptPastCap(cap, over)
+    if not cap.spellKeep then return cap.keep * over end
+    local toSpellCap = math.min(over, math.max(0, cap.spellRoom - cap.room))
+    return cap.spellKeep * toSpellCap + cap.keep * (over - toSpellCap)
 end
 
 -- What `amount` hit from gear, worth `points` without a cap, is worth with it.
 -- Every point of hit loses the same share, so items keep their proportions.
 local function CappedHitPoints(cap, amount, points)
     if not cap or amount <= cap.room then return points end
-    return points * (cap.room + cap.keep * (amount - cap.room)) / amount
+    return points * (cap.room + KeptPastCap(cap, amount - cap.room)) / amount
 end
 
 -- An item's points from stats other than capped hit, and its capped hit
@@ -240,6 +261,14 @@ end
 function ns.HitPastCap(hit)
     if not (hit and hit.cap) or hit.amount <= hit.cap.room then return nil end
     return (hit.amount - hit.cap.room) / hit.cap.scale
+end
+
+-- The share of its weight the gear's hit past the cap keeps, over all of it
+-- (between keep and spellKeep when part is past the caster cap too).
+-- Only for a hit that ns.HitPastCap says is past the cap.
+function ns.HitPastCapShare(hit)
+    local over = hit.amount - hit.cap.room
+    return KeptPastCap(hit.cap, over) / over
 end
 
 -- What wearing an item in place of `replaced` (items from a scored scan,

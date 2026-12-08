@@ -39,7 +39,7 @@ local function ShowBreakdown(owner)
         local pastCap = ns.HitPastCap(score.hit)
         if pastCap then
             GameTooltip:AddLine("  " .. string.format(L["%s%% hit past the cap counts %d%% of its weight"],
-                ns.FormatNumber(pastCap), math.floor(score.hit.cap.keep * 100 + 0.5)), 0.5, 0.5, 0.5)
+                ns.FormatNumber(pastCap), math.floor(ns.HitPastCapShare(score.hit) * 100 + 0.5)), 0.5, 0.5, 0.5)
         end
         if details and result.scale and result.scale ~= 1 then
             GameTooltip:AddLine("  " .. string.format(L["Weights x %s to compare with other specs"],

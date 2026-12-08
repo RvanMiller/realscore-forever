@@ -195,7 +195,6 @@ end
 -- "gear 6.6% + talents 2%", "base 300 + gear 120 + talents 10".
 -- For your own rank the amount is the game's total, which also counts
 -- enchants and buffs: that difference is added as its own term.
--- Epic gear has none: its progress line already gives slots done / slots.
 -- Milestones with showMissing list what is missing ("not attuned yet:
 -- Onyxia's Lair"), and say why an unknown amount is unknown.
 function ns.MilestoneBreakdown(entry)
@@ -234,7 +233,7 @@ end
 -- Adds a line per milestone of a rank to a tooltip: its name and progress,
 -- green when reached. withBreakdown: also how each amount adds up.
 function ns.AddMilestoneLines(tooltip, rank, withBreakdown)
-    local usesTalents = false -- stat milestones; Epic gear doesn't depend on talents
+    local usesTalents = false -- stat milestones; Raid attunements doesn't depend on talents
     for _, entry in ipairs(rank.milestones or {}) do
         local shade = entry.done and 0.1 or 0.6
         local r, g, b = shade, entry.done and 1 or 0.6, shade

@@ -97,7 +97,7 @@ end
 local FormatNumber = ns.FormatNumber
 
 -- "base 300 + gear 120 + talents 10; the game says 430" for a milestone entry,
--- or for a check() milestone (Epic gear, Raid attunements) what is missing.
+-- or for a check() milestone (Raid attunements) what is missing.
 local function PartsText(entry)
     local milestone = entry.milestone
     if entry.unknown then return "can't be seen. " .. (milestone.unknownText or "") end
@@ -240,7 +240,10 @@ local function CmdScore(args)
             print("  |cff999999Hit cap " .. ns.FormatNumber(cap.target) .. "%"
                 .. (cap.talents > 0 and (" (" .. ns.FormatNumber(cap.talents) .. "% from talents)") or "")
                 .. ": " .. ns.FormatNumber(pastCap) .. "% of the gear's hit is past it and counts "
-                .. math.floor(cap.keep * 100 + 0.5) .. "% of its weight|r")
+                .. math.floor(ns.HitPastCapShare(score.hit) * 100 + 0.5) .. "% of its weight"
+                .. (cap.spellKeep and (" (" .. math.floor(cap.spellKeep * 100 + 0.5) .. "% up to the "
+                    .. ns.FormatNumber(cap.spellTarget) .. "% spell hit cap, for spells; "
+                    .. math.floor(cap.keep * 100 + 0.5) .. "% past it)") or "") .. "|r")
         end
         local scale = result.scale or 1
         for _, change in ipairs(result.talentWeights or {}) do
@@ -466,7 +469,7 @@ local function CmdShared()
         local sent = ns.attuneSurveys[name]
         print("    " .. name .. ": " .. (sent and ("survey sent " .. Ago(sent)) or "not surveyed")
             .. (data and (", attunements " .. ns.EncodeAttunements(data.attunements) .. " (" .. data.source
-                .. ", " .. Ago(data.time) .. ")") or ", no answer")))
+                .. ", " .. Ago(data.time) .. ")") or ", no answer"))
     end
 end
 

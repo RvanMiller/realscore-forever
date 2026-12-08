@@ -26,7 +26,8 @@
 --   * Weapon DPS counts by slot: MH_DPS, OH_DPS, RANGED_DPS.
 --
 -- Talents can raise a weight on top of these: see ns.TALENT_WEIGHTS below.
--- Hit counts in full only up to the hit cap: see ns.HIT_PAST_CAP below.
+-- Hit counts in full only up to the hit cap: see ns.HIT_PAST_CAP and
+-- ns.HIT_SPELL_CAP_SPECS below.
 --
 -- STARTING VALUES: rough Classic-era estimates. WoW Forever rebalanced
 -- talents and itemization (merged hit/crit, new Expertise), so these need
@@ -57,6 +58,17 @@ ns.TALENT_WEIGHTS = {
 --   something that resists more than a boss.
 -- A role without a Hit cap milestone (healers) has no cap here either.
 ns.HIT_PAST_CAP = { melee = 0, ranged = 0, tank = 0, caster = 0.25 }
+
+-- Specs that also cast damage spells, by class and tree: the share of its
+-- weight hit keeps past their cap and up to the caster hit cap (the Hit cap
+-- milestone's default caster target, 17%), since hit is one stat in Forever
+-- and still helps the spells there. Past the caster cap, ns.HIT_PAST_CAP's
+-- share for the role applies.
+--   Enhancement Shaman: shocks and Lightning Bolt. Melee is most of its
+--   damage, so this is a part of the weight only. A guess, to tune.
+ns.HIT_SPELL_CAP_SPECS = {
+    SHAMAN = { [2] = 0.3 },
+}
 
 -- Each role's main stats (ns.SPEC_ROLES). A spec's main stat is the one of
 -- these it weights highest; its item budget (ns.STAT_BUDGET) scales the
