@@ -5,8 +5,10 @@
 --   One-handers: compared with your main hand.
 --   Hit is worth what it adds to the rest of your gear: past your hit cap it
 --   counts less, so the difference is how much your RealScore would change.
--- Not handled yet: an off-hand item while wearing a two-hander, and items
--- your class can't use (they are still scored).
+--   Items your class can never equip (wrong armor or weapon type, or another
+--   class's "Classes:" item) get no lines. Items you are too low level for
+--   are still scored.
+-- Not handled yet: an off-hand item while wearing a two-hander.
 local _, ns = ...
 local L = ns.L
 
@@ -22,6 +24,25 @@ local SLOTS_BY_EQUIP_LOC = {
 }
 
 local GetItemInfoInstantFn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+
+-- The start of the tooltip's "Classes: Paladin" line, e.g. "Classes: ".
+local CLASSES_PREFIX = type(ITEM_CLASSES_ALLOWED) == "string" and ITEM_CLASSES_ALLOWED:match("^(.-)%%s")
+
+-- True if the tooltip has a "Classes:" line in red: the item is for other classes.
+local function IsForOtherClasses(tooltip)
+    local name = CLASSES_PREFIX and CLASSES_PREFIX ~= "" and tooltip.GetName and tooltip:GetName()
+    if type(name) ~= "string" or ns.IsSecret(name) then return false end
+    for i = 2, tooltip:NumLines() do
+        local line = _G[name .. "TextLeft" .. i]
+        local text = line and line:GetText()
+        if type(text) == "string" and not ns.IsSecret(text) and text:sub(1, #CLASSES_PREFIX) == CLASSES_PREFIX then
+            local r, g, b = line:GetTextColor()
+            r, g, b = ns.Num(r), ns.Num(g), ns.Num(b)
+            return r ~= nil and g ~= nil and b ~= nil and r > 0.9 and g < 0.3 and b < 0.3
+        end
+    end
+    return false
+end
 
 -- The player's equipped item in a slot (from the cached scan), or nil.
 local function EquippedItem(slotID)
@@ -59,9 +80,14 @@ local function OnItemTooltip(tooltip)
 
     local ok, _, link = pcall(tooltip.GetItem, tooltip)
     if not ok or type(link) ~= "string" or ns.IsSecret(link) then return end
-    local _, _, _, equipLoc = ns.Call(GetItemInfoInstantFn, link)
+    local _, _, _, equipLoc, _, itemClassID, itemSubclassID = ns.Call(GetItemInfoInstantFn, link)
     local slots = type(equipLoc) == "string" and not ns.IsSecret(equipLoc) and SLOTS_BY_EQUIP_LOC[equipLoc]
     if not slots then return end
+    -- Nothing for items the class can never equip (Data/Proficiency.lua).
+    local classToken = result.spec and result.spec.class
+    if not ns.ClassCanEquip(classToken, ns.Num(itemClassID), ns.Num(itemSubclassID), equipLoc) then return end
+    local okLines, otherClasses = pcall(IsForOtherClasses, tooltip)
+    if okLines and otherClasses then return end
 
     local rawStats = ns.GetItemStats(link)
     if not next(rawStats) then return end

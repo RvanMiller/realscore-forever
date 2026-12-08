@@ -11,7 +11,7 @@ Files load in the order `RealScore.toc` lists them. Every file gets the shared n
 | Layer | Files | Role |
 |---|---|---|
 | Core | `Core.lua`, `Localization.lua` | Namespace, event dispatch, internal messages, saved-variable defaults, safe API helpers, `ns.L` text table |
-| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua` | Static tables: stat keys and labels, weights per class and tree, roles and milestones |
+| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua`, `Data/Proficiency.lua` | Static tables: stat keys and labels, weights per class and tree, roles and milestones, armor and weapon types per class |
 | Systems | `Systems/*.lua` | Reading the game (gear, talents, inspects) and calculating scores; no UI |
 | UI | `UI/*.lua` | Character sheet, tooltips, settings page |
 | Commands | `Commands.lua` | `/realscore` (`/rscore`) |
@@ -27,6 +27,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Data/Stats.lua` | Game stat keys → RealScore stat names (`STR`, `HIT`, `RANGED_HIT`, `SP`, …), display labels, which stats are percentages |
 | `Data/Weights.lua` | `ns.TREE_NAMES` and `ns.Weights[CLASS][tree][STAT]` for all 27 class/tree combinations |
 | `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Milestones), `ns.ATTUNEMENTS` (raid attunement quests) |
+| `Data/Proficiency.lua` | `ns.CLASS_PROFICIENCIES[CLASS]`: the armor and weapon types each class can equip at any level; `ns.ClassCanEquip` |
 | `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
 | `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
 | `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats; waits for items that aren't cached yet |
@@ -41,7 +42,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Systems/Log.lua` | The inspect log (opt-in): saves inspected players' gear, talents and scores to `RealScoreLog` for tuning |
 | `UI/CharacterSheet.lua` | Score, stars and GearScore at the bottom-left of the character model, breakdown on hover |
 | `UI/UnitTooltip.lua` | Scores in player tooltips; inspects on mouseover |
-| `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear |
+| `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear; nothing for items your class can never equip |
 | `UI/Options.lua` | Settings page (Options → AddOns → RealScore) |
 
 ## Data flow

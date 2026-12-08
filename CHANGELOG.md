@@ -12,6 +12,7 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ### Changed
 
+- Item tooltips no longer show a RealScore for items your class can't equip: armor or weapon types it can never use (plate for a Druid, wands for a Warrior), off-hand weapons for classes that can't dual-wield (Shamans can't in Forever), and items for other classes ("Classes: Paladin"). Items you are too low level for are still scored, and so are mail and plate before you can wear them at level 40.
 - RealScores now compare across specs. Each spec's score is scaled by what its main stat costs on items, so equally good gear scores about the same for every spec. Healers' scores are 0.45 of what they were and casters' 0.86; melee, ranged and tank scores are unchanged. `/realscore weights` shows a spec's scale, and score breakdowns show the scaled weights.
 - Shared scores use a new message version, so scores from 0.1.0-beta.2 and earlier (not scaled) are no longer shown, and those versions don't show yours.
 
