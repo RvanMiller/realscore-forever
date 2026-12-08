@@ -62,6 +62,41 @@ local function Description(entryID, rank, spellID)
     return nil
 end
 
+-- Phrases that introduce a hit bonus. Its value is the first percent after
+-- the phrase, not the first in the sentence: Nature's Reach (Druid) reads
+-- "range ... by 10% and improves your chance to hit by 2%".
+local HIT_PHRASES = { "chance to hit", "hit chance", "resist your" }
+
+-- The hit percents in one sentence, each counted once.
+local function HitPercents(sentence)
+    local values, used = {}, {}
+    for _, phrase in ipairs(HIT_PHRASES) do
+        local init = 1
+        while true do
+            local s, e = sentence:find(phrase, init, true)
+            if not s then break end
+            init = e + 1
+            local p, _, value = sentence:find("(%d+%.?%d*)%%", e + 1)
+            if p and not used[p] then
+                local between = sentence:sub(e + 1, p - 1)
+                local ok = not between:find("critical", 1, true)
+                if phrase == "hit chance" then
+                    ok = ok and not sentence:sub(1, s - 1):find("critical%s*$") -- "critical hit chance"
+                elseif phrase == "chance to hit" then
+                    ok = ok and not between:find("^%s*you") -- "chance to hit you" (defensive)
+                else
+                    ok = ok and between:find("spell", 1, true) ~= nil -- "resist your Shadow spells"
+                end
+                if ok then
+                    used[p] = true
+                    values[#values + 1] = tonumber(value)
+                end
+            end
+        end
+    end
+    return values
+end
+
 -- Bonuses one description gives: { HIT = n, DEF = n } (only those found).
 local function ParseDescription(text)
     local bonus = {}
@@ -70,13 +105,7 @@ local function ParseDescription(text)
     end
     -- Sentence by sentence (a period followed by a space; "1.5%" stays whole).
     for sentence in (text:lower() .. ". "):gmatch("(.-)[%.\n]%s") do
-        local percent = tonumber(sentence:match("(%d+%.?%d*)%%"))
-        if (sentence:find("chance to hit", 1, true) or sentence:find("hit chance", 1, true))
-            and not sentence:find("critical", 1, true) and not sentence:find("hit you", 1, true) then
-            Add("HIT", percent)
-        elseif sentence:find("resist your", 1, true) and sentence:find("spell", 1, true) then
-            Add("HIT", percent)
-        end
+        for _, value in ipairs(HitPercents(sentence)) do Add("HIT", value) end
         Add("DEF", tonumber(sentence:match("defense skill by (%d+)") or sentence:match("defense by (%d+)")))
     end
     return bonus
