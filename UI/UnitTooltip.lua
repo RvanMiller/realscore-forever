@@ -173,6 +173,16 @@ end
 
 ns.AddTooltipPostCall("Unit", "OnTooltipSetUnit", OnUnitTooltip)
 
+-- Another player's attunements arrived (their cached stars changed): rebuild
+-- their tooltip if it is up.
+ns:On("OTHER_ATTUNEMENTS", function(nameKey)
+    if not (ns.db.showUnitTooltip and ns.db.showGearRank and GameTooltip:IsShown()) then return end
+    local unit = TooltipUnit(GameTooltip)
+    if unit and ns.UnitNameKey(unit) == nameKey and ns.IsTrue(ns.Call(UnitExists, unit)) then
+        GameTooltip:SetUnit(unit)
+    end
+end)
+
 -- Pressing or releasing the details key: rebuild a player tooltip that is up.
 ns:On("DETAILS_KEY_CHANGED", function()
     if not (ns.db.showUnitTooltip and ns.db.showGearRank and GameTooltip:IsShown()) then return end

@@ -2,14 +2,14 @@
 
 A World of Warcraft: Forever addon that rates a character's gear by the stats that matter for their class and spec, instead of by item level.
 
-Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows **Milestones** (a star for each milestone reached, such as the hit cap or full epic gear) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
+Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows **Milestones** (a star for each milestone reached, such as the hit cap, full epic gear or raid attunements) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
 
 > Status: beta (0.1.0-beta.2). Weights and some targets are starting estimates that still need tuning in game.
 
 ## Features
 
 - **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees. Your spec is the talent tree with the most points.
-- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and epic gear (every slot epic, item level 60+) for everyone.
+- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, epic gear (every slot epic, item level 60+) and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon.
 - **Traditional GearScore** (GearScoreLite formula).
 - **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
 - **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
@@ -48,7 +48,7 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore weights [1-3]` | The stat weights for your spec (or a tree) |
 | `/rscore weight [1-3] <STAT> <value\|reset>` | Set your own weight, e.g. `/rscore weight HIT 1.6`; `/rscore weight reset` resets them all |
 | `/rscore cap [1-3] <hit\|defense> <value\|reset>` | Change a milestone target |
-| `/rscore toggle <sheet\|players\|inspect\|items\|share\|rank>` | Turn a display on or off |
+| `/rscore toggle <sheet\|players\|inspect\|items\|share\|attune\|rank>` | Turn a display or feature on or off (`attune`: asking other players' Attune addon for their raid attunements) |
 | `/rscore gs` | Show or hide the traditional GearScore |
 | `/rscore options` | Open the settings page |
 | `/rscore debug` | Debug messages in chat |
@@ -74,6 +74,7 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 - [ ] Casters: spell damage thresholds after the hit cap.
 - [ ] Melee and tanks: the Expertise cap, once Forever's Expertise unit is known.
 - [ ] Tanks: an effective-health threshold (stamina and armor).
+- [ ] More raid attunements as WoW Forever adds raids that need one (only Onyxia's Lair so far).
 - [ ] Feral Druids: separate cat (melee) and bear (tank) milestones. The tree counts as melee for now.
 - [ ] Best-in-slot milestones: a star for gear within reach of the spec's pre-raid best-in-slot set (e.g. 90% of its RealScore), and another for its raid best-in-slot set.
 

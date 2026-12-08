@@ -343,8 +343,9 @@ function ns.UnitKey(unit)
 end
 
 -- The cached entry for a unit, or nil:
---   { realScore, gearScore, stars, rank, specName, class, tree, time, incomplete }
+--   { realScore, gearScore, stars, rank, specName, class, tree, time, incomplete, nameKey }
 -- rank: the ns.GearRank result (Milestones), for the details in tooltips.
+-- nameKey: ns.UnitNameKey, to find the entry when attunements arrive later.
 -- class and tree give the role (ns.SpecRole), also when there is no rank.
 -- incomplete: some talent descriptions weren't loaded, so stars and rank are
 -- left out (they could be too low). RealScore is kept: talent text only moves
@@ -371,7 +372,19 @@ local function CacheResult(key, result)
         tree = spec.tree,
         time = GetTime(),
         incomplete = incomplete or nil,
+        nameKey = ns.UnitNameKey(result.unit),
     }
+end
+
+-- A player's attunements arrived after their inspect (shared, or from their
+-- Attune addon): update the stars of their cached score.
+function ns.UpdateCachedAttunements(nameKey, attunements)
+    for _, entry in pairs(ns.scoreCache) do
+        if entry.nameKey == nameKey and entry.rank then
+            ns.UpdateRankAttunements(entry.rank, attunements)
+            entry.stars = entry.rank.stars
+        end
+    end
 end
 
 -- Talent descriptions of another class are often not loaded the first time
@@ -427,7 +440,11 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         local level = ns.Num(ns.Call(UnitLevel, unit))
         local rank = ns.GearRank(spec, scan, {
             talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
+            -- Others' quests can't be read: only what their RealScore or Attune addon shared.
+            attunements = isPlayer and ns.GetPlayerAttunements() or ns.GetOtherAttunements(unit),
         })
+        -- Still unknown: ask their Attune addon, if they have it (once per session).
+        if not isPlayer and not ns.GetOtherAttunements(unit) then ns.RequestAttuneSurvey(unit) end
         local result = {
             unit = unit, spec = spec, scan = scan, weights = weights, talentWeights = talentWeights,
             scale = scale, score = score, gearScore = gearScore, rank = rank, talents = talents,

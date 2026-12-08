@@ -12,6 +12,7 @@ local CHECKBOXES = {
     { key = "showGearRank", label = "Show Milestones (a star for each gear milestone reached, such as the hit cap)" },
     { key = "showGearScore", label = "Also show the traditional GearScore (item level based)" },
     { key = "shareScores", label = "Share scores with other RealScore users (group and guild)" },
+    { key = "attuneSurvey", label = "Ask other players' Attune addon for their raid attunements" },
     { key = "debug", label = "Show debug messages in chat" },
     { key = "debugShare", label = "Show score sharing messages in chat (sent and received)" },
 }

@@ -6,6 +6,7 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ### Added
 
+- Raid attunements milestone for every role: a star when you are attuned to every raid that needs it. For now that is Onyxia's Lair (Drakefire Amulet for the Alliance, Blood of the Black Dragon Champion for the Horde). Another player's quests can't be seen, so RealScore users now share their attunements along with their score, and players using the Attune addon are asked for theirs: RealScore sends their Attune one silent survey per session after scoring them (it answers on its own, with nothing in their chat; turn it off with `/rscore toggle attune` or on the settings page). For anyone else the milestone shows "unknown" and gives no star.
 - `/rscore debug share` (also on the settings page) logs score sharing in chat: each message sent and received, and why one was ignored (for example another RealScore version). `/rscore shared` lists what was sent and received this session.
 - `/rscore log on` starts an inspect log: the gear, talents and scores of every player you inspect are saved with your settings, to help tune the weights. Off by default; `/rscore log` shows what has been saved and `/rscore log clear` deletes it.
 

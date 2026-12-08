@@ -1,7 +1,7 @@
 -- RealScore: Milestones (called Gear Rank in the code).
 --
--- One star for each milestone the player's gear reaches (hit cap, crit
--- immunity, epic gear, ...). Which milestones count depends on the spec's
+-- One star for each milestone the player reaches (hit cap, crit immunity,
+-- epic gear, raid attunements, ...). Which milestones count depends on the spec's
 -- role, so roles have different numbers of stars: only milestones the role
 -- can reach are shown (tanks have the most, healers the fewest for now).
 --
@@ -52,9 +52,18 @@ ns.ROLE_LABELS = {
 --   base(level)           : a base amount every character has (optional)
 --   game(role)            : the player's own total from the game, which also
 --                           includes enchants and buffs (optional)
--- A milestone that isn't a stat total has check(scan) instead of stat, scale,
--- talent, base and game. It returns amount, target and a list of what is
--- still missing (English labels); targets then only marks the roles with true.
+-- A milestone that isn't a stat total has check(scan, context) instead of
+-- stat, scale, talent, base and game (context: see ns.GearRank). It returns
+-- amount, target and a list of what is still missing (English labels);
+-- targets then only marks the roles with true. An amount of nil means it
+-- can't be known for this player: the milestone shows "unknown", no star.
+-- Such milestones also have (English, for /realscore rank details):
+--   doneText    : said when nothing is missing
+--   missingText : said before the list of what is missing
+--   unknownText : why the amount can't be known (optional)
+--   showMissing : tooltips list what is missing too (with the details key)
+--   usesAttunements : check() reads only context.attunements, so a cached
+--                 rank can be checked again when they arrive (ns.UpdateRankAttunements)
 --
 -- STARTING VALUES:
 --   Hit cap 8% melee and ranged, 17% spells: WoW Forever's caps (confirmed by
@@ -66,6 +75,33 @@ ns.ROLE_LABELS = {
 --   Epic gear: every gear slot (ns.GEAR_SLOTS, ranged/relic included) holds an
 --     epic item of item level 60 or more; the off hand doesn't count while the
 --     main hand is two-handed. Roughly "raid geared".
+--   Raid attunements: attuned to every raid in ns.ATTUNEMENTS (below).
+
+-- Raid attunements, for the Raid attunements milestone. Each:
+--   id     : key in attunement tables ({ [id] = true/false })
+--   flag   : its bit in shared scores (1, 2, 4, ...). Never change or reuse a
+--            flag: other RealScore versions read them.
+--   label  : English raid name (translatable in Localization.lua)
+--   quests : quest IDs; any one completed means attuned (one per faction)
+--   attuneSteps : the Attune addon's step keys ("<attunement>-<step>", from
+--            its AttuneData.lua) that mean attuned; any one reported done
+--            counts (Systems/AttuneAddon.lua). The turn-in of the same quest
+--            and Attune's "End" step.
+-- Quest IDs from ForeverDungeonJournal's attunement quests (Core/Journal.lua).
+ns.ATTUNEMENTS = {
+    {
+        id = "ONYXIA", flag = 1, label = "Onyxia's Lair",
+        quests = {
+            6502, -- Drakefire Amulet (Alliance)
+            6602, -- Blood of the Black Dragon Champion (Horde)
+        },
+        attuneSteps = {
+            "40-265", "40-270",           -- Alliance (Attune 40): Drakefire Amulet turned in, Attuned
+            "30-265", "30-268", "30-270", -- Horde (Attune 30): Blood of the Black Dragon Champion turned in, Rexxar, Attuned
+        },
+    },
+}
+
 ns.MILESTONES = {
     {
         id = "HIT_CAP", key = "hit", label = "Hit cap",
@@ -99,6 +135,8 @@ ns.MILESTONES = {
     {
         id = "EPIC_GEAR", label = "Epic gear", suffix = " slots",
         targets = { melee = true, ranged = true, caster = true, tank = true, healer = true },
+        doneText = "every slot is epic, item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+",
+        missingText = "not epic (item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+) yet",
         check = function(scan)
             local bySlot = {}
             for _, item in ipairs(scan.items) do bySlot[item.slot] = item end
@@ -118,6 +156,31 @@ ns.MILESTONES = {
                 end
             end
             return amount, target, missing
+        end,
+    },
+    {
+        id = "RAID_ATTUNES", label = "Raid attunements", suffix = " raids",
+        targets = { melee = true, ranged = true, caster = true, tank = true, healer = true },
+        doneText = "attuned to every raid that needs it",
+        missingText = "not attuned yet",
+        unknownText = "Known only for players with RealScore or the Attune addon.",
+        showMissing = true,
+        usesAttunements = true, -- checked again when attunements arrive after the inspect
+        -- context.attunements: { [id] = true/false }, nil when unknown
+        -- (another player without RealScore). Any raid unknown: all unknown.
+        check = function(_, context)
+            local known = context.attunements
+            local amount, missing = 0, {}
+            for _, attunement in ipairs(ns.ATTUNEMENTS) do
+                local done = known and known[attunement.id]
+                if done == nil then return nil, #ns.ATTUNEMENTS end
+                if done then
+                    amount = amount + 1
+                else
+                    missing[#missing + 1] = attunement.label
+                end
+            end
+            return amount, #ns.ATTUNEMENTS, missing
         end,
     },
 }

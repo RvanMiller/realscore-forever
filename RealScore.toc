@@ -18,6 +18,8 @@ Systems\Gear.lua
 Systems\Inspect.lua
 Systems\Score.lua
 Systems\Rank.lua
+Systems\Attunements.lua
+Systems\AttuneAddon.lua
 Systems\GearScore.lua
 Systems\Player.lua
 Systems\Share.lua

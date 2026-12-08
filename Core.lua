@@ -15,6 +15,7 @@ local defaults = {
     tooltipInspect = true,     -- inspect players on mouseover to get their scores
     showItemTooltip = true,    -- item value and upgrade difference in item tooltips
     shareScores = true,        -- send/receive scores with other RealScore users
+    attuneSurvey = true,       -- ask other players' Attune addon for their raid attunements (Systems/AttuneAddon.lua)
     detailsModifier = "ALT",   -- hold this key for more details in tooltips (ns.DETAILS_MODIFIERS)
     debug = false,
     debugShare = false,        -- log score sharing messages sent and received (Systems/Share.lua)
@@ -81,12 +82,14 @@ end
 -- Internal messages between RealScore's own modules:
 --   ns:On("NAME", fn) to listen, ns:Fire("NAME", ...) to send.
 --   LOGIN                 player logged in (saved variables ready)
---   PLAYER_CHANGED        the player's gear or talents changed (reason)
+--   PLAYER_CHANGED        the player's gear, talents or attunements changed (reason)
 --   PLAYER_SCORE_UPDATED  ns.playerResult has a new score
 --   SETTINGS_CHANGED      a setting in ns.db changed
 --   DETAILS_KEY_CHANGED   the details key (ns.db.detailsModifier) was pressed or released
 --   OTHER_SCORED          another player was scored from a complete inspect while
 --                         the inspect log is on (key, result, talentList)
+--   OTHER_ATTUNEMENTS     another player's raid attunements arrived or changed
+--                         (name key, from ns.UnitNameKey)
 -- ------------------------------------------------------------
 
 local listeners = {}
@@ -183,6 +186,23 @@ function ns:RegisterEventIfValid(event)
         return false
     end
     return (pcall(frame.RegisterEvent, frame, event))
+end
+
+-- Addon messages: ns:OnAddonMessage(prefix, fn) registers the prefix and
+-- calls fn(text, channel, sender) for each message on it. Call at LOGIN.
+local addonMessageHandlers = {}
+
+function ns:OnAddonMessage(prefix, fn)
+    addonMessageHandlers[prefix] = fn
+    local register = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
+    ns.Call(register, prefix)
+    ns:RegisterEventIfValid("CHAT_MSG_ADDON")
+end
+
+function ns:CHAT_MSG_ADDON(prefix, text, channel, sender)
+    if type(prefix) ~= "string" or ns.IsSecret(prefix) then return end
+    local handler = addonMessageHandlers[prefix]
+    if handler then handler(text, channel, sender) end
 end
 
 frame:RegisterEvent("ADDON_LOADED")

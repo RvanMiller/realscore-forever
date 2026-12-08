@@ -1,4 +1,4 @@
--- RealScore: Milestones, a star for each gear milestone reached (Data/Ranks.lua).
+-- RealScore: Milestones, a star for each milestone reached (Data/Ranks.lua).
 -- (Called Gear Rank in the code: ns.GearRank, rank, showGearRank.)
 -- Milestone targets: the defaults for the spec's role, with the user's own
 -- values (RealScoreDB.milestoneTargets[CLASS][tree][id]) on top.
@@ -102,14 +102,24 @@ local function StatMilestone(entry, totals, role, talents, level, isPlayer)
     entry.amount = parts.game or sum
 end
 
+-- Fills in amount, target, missing, unknown and done for a check() milestone entry.
+local function CheckMilestone(entry, scan, context)
+    entry.amount, entry.target, entry.missing = entry.milestone.check(scan, context)
+    entry.default = entry.target
+    entry.unknown = entry.amount == nil or nil
+    entry.done = entry.amount ~= nil and entry.amount >= entry.target
+end
+
 -- Milestones (the rank) for a spec and a gear scan, or nil if the spec has no milestones.
--- context: { talents = ns:GetTalentBonuses(unit) or nil, isPlayer, level }
+-- context: { talents = ns:GetTalentBonuses(unit) or nil, isPlayer, level,
+--            attunements = { [id] = true/false } or nil (Systems/Attunements.lua) }
 -- Returns:
 --   { stars, max, role, incomplete, talentsUnread,
---     milestones = { { milestone, target, default, amount, done,
+--     milestones = { { milestone, target, default, amount, done, unknown,
 --                      parts = { gear, base, talents, game }, missing }, ... } }
 -- max: the number of milestones the role has. A milestone with check() has
--- missing (English labels) instead of parts.
+-- missing (English labels) instead of parts. unknown: check() couldn't tell
+-- for this player (another player's attunements): amount is nil, no star.
 -- amount, target and parts are in shown units (8 = 8% hit). amount is the
 -- game's own total for the player (parts.game), else base + gear + talents.
 -- incomplete: some talent descriptions weren't loaded yet, so amounts may be low.
@@ -126,18 +136,29 @@ function ns.GearRank(spec, scan, context)
         talentsUnread = not talents,                            -- amounts are gear only
     }
     for _, entry in ipairs(list) do
-        local milestone = entry.milestone
-        if milestone.check then
-            entry.amount, entry.target, entry.missing = milestone.check(scan)
-            entry.default = entry.target
+        if entry.milestone.check then
+            CheckMilestone(entry, scan, context)
         else
             StatMilestone(entry, totals, role, talents, level, context.isPlayer)
+            entry.done = entry.amount >= entry.target
         end
-        entry.done = entry.amount >= entry.target
         if entry.done then rank.stars = rank.stars + 1 end
     end
     if context.isPlayer then rank.incomplete = false end -- the game's numbers are complete
     return rank
+end
+
+-- Checks a rank's attunement milestones (usesAttunements) again with
+-- attunements that arrived after it was made (another player's, shared or
+-- from their Attune addon), and recounts its stars.
+function ns.UpdateRankAttunements(rank, attunements)
+    rank.stars = 0
+    for _, entry in ipairs(rank.milestones) do
+        if entry.milestone.usesAttunements then
+            CheckMilestone(entry, nil, { attunements = attunements })
+        end
+        if entry.done then rank.stars = rank.stars + 1 end
+    end
 end
 
 -- ------------------------------------------------------------
@@ -160,8 +181,10 @@ function ns.MilestoneLabel(milestone)
     return L[milestone.label]
 end
 
--- Progress of one milestone entry of a rank: "8.6% / 8%", "430 / 440 defense".
+-- Progress of one milestone entry of a rank: "8.6% / 8%", "430 / 440 defense",
+-- "unknown".
 function ns.MilestoneProgress(entry)
+    if entry.unknown then return L["unknown"] end
     local suffix = L[entry.milestone.suffix]
     local amount = ns.FormatNumber(entry.amount)
     if suffix == "%" then amount = amount .. "%" end
@@ -173,7 +196,18 @@ end
 -- For your own rank the amount is the game's total, which also counts
 -- enchants and buffs: that difference is added as its own term.
 -- Epic gear has none: its progress line already gives slots done / slots.
+-- Milestones with showMissing list what is missing ("not attuned yet:
+-- Onyxia's Lair"), and say why an unknown amount is unknown.
 function ns.MilestoneBreakdown(entry)
+    local milestone = entry.milestone
+    if entry.unknown then
+        return milestone.unknownText and L[milestone.unknownText] or nil
+    end
+    if milestone.showMissing and entry.missing and #entry.missing > 0 then
+        local labels = {}
+        for i, label in ipairs(entry.missing) do labels[i] = L[label] end
+        return L[milestone.missingText] .. ": " .. table.concat(labels, ", ")
+    end
     local parts = entry.parts
     if not parts then return nil end
     local percent = entry.milestone.suffix == "%" and "%" or ""

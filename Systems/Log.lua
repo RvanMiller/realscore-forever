@@ -148,6 +148,7 @@ local function Snapshot(key, result, talentList)
         for _, entry in ipairs(rank.milestones) do
             snapshot.milestones[entry.milestone.id] = {
                 amount = Round(entry.amount), target = Round(entry.target), done = entry.done,
+                unknown = entry.unknown, -- amount nil: their attunements weren't shared
             }
         end
     end

@@ -97,11 +97,13 @@ end
 local FormatNumber = ns.FormatNumber
 
 -- "base 300 + gear 120 + talents 10; the game says 430" for a milestone entry,
--- or for Epic gear the slots that don't count yet.
+-- or for a check() milestone (Epic gear, Raid attunements) what is missing.
 local function PartsText(entry)
+    local milestone = entry.milestone
+    if entry.unknown then return "can't be seen. " .. (milestone.unknownText or "") end
     if entry.missing then
-        if #entry.missing == 0 then return "every slot is epic, item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+" end
-        return "not epic (item level " .. ns.EPIC_MIN_ITEM_LEVEL .. "+) yet: " .. table.concat(entry.missing, ", ")
+        if #entry.missing == 0 then return milestone.doneText end
+        return milestone.missingText .. ": " .. table.concat(entry.missing, ", ")
     end
     local parts = entry.parts
     local percent = entry.milestone.suffix == "%" and "%" or ""
@@ -390,9 +392,10 @@ local TOGGLES = {
     inspect = { key = "tooltipInspect", label = "Inspecting players on mouseover" },
     items = { key = "showItemTooltip", label = "Scores in item tooltips" },
     share = { key = "shareScores", label = "Sharing scores with other RealScore users" },
+    attune = { key = "attuneSurvey", label = "Asking other players' Attune addon for their raid attunements" },
     rank = { key = "showGearRank", label = "Milestone stars" },
 }
-local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share", "rank" }
+local TOGGLE_ORDER = { "sheet", "players", "inspect", "items", "share", "attune", "rank" }
 
 local function CmdToggle(args)
     local toggle = TOGGLES[args:lower()]
@@ -444,9 +447,26 @@ local function CmdShared()
     if #names == 0 then print("  Received: nothing yet") end
     for _, name in ipairs(names) do
         local entry = ns.sharedScores[name]
-        print(string.format("  From %s on %s %s: %s %s, RealScore %s, GearScore %d, %s stars", name,
-            entry.channel or "?", Ago(entry.time), entry.specName or "no spec", entry.class,
-            tostring(entry.realScore or "-"), entry.gearScore, tostring(entry.stars or "-")))
+        print(string.format("  From %s on %s %s: %s %s, RealScore %s, GearScore %d, %s stars, attunements %s",
+            name, entry.channel or "?", Ago(entry.time), entry.specName or "no spec", entry.class,
+            tostring(entry.realScore or "-"), entry.gearScore, tostring(entry.stars or "-"),
+            ns.EncodeAttunements(entry.attunements)))
+    end
+    -- Raid attunements from other players' Attune addon (Systems/AttuneAddon.lua).
+    print("  Attune addon surveys " .. (ns.db.attuneSurvey and "on" or "off (/realscore toggle attune)") .. ":")
+    names = {}
+    for name in pairs(ns.attuneSurveys) do names[#names + 1] = name end
+    for name in pairs(ns.attuneAddonData) do
+        if not ns.attuneSurveys[name] then names[#names + 1] = name end
+    end
+    table.sort(names)
+    if #names == 0 then print("    nothing sent or received yet") end
+    for _, name in ipairs(names) do
+        local data = ns.attuneAddonData[name]
+        local sent = ns.attuneSurveys[name]
+        print("    " .. name .. ": " .. (sent and ("survey sent " .. Ago(sent)) or "not surveyed")
+            .. (data and (", attunements " .. ns.EncodeAttunements(data.attunements) .. " (" .. data.source
+                .. ", " .. Ago(data.time) .. ")") or ", no answer")))
     end
 end
 

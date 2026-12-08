@@ -54,4 +54,6 @@ Some API results can be "secret": `issecretvalue(value)` is true and the addon m
 
 ## Reference addon
 
+`docs/sample_addons/Attune` is the Attune addon for Forever (version 16001-51), whose messages RealScore reads for other players' raid attunements; `Attune.lua` (`CHAT_MSG_ADDON`, `Attune_SendRequestResults`, `Attune_SendPushInfo`) and `AttuneData.lua` (attunement and step IDs) are the useful parts.
+
 `docs/sample_addons/ForeverDungeonJournal` is a popular, working Forever addon kept for reference (not part of this repository; the folder is in `.gitignore`). Useful files: `Systems/CharacterSnapshot.lua` (talents through `C_Traits`), `Systems/VersionCheck.lua` (addon messages), `Systems/OptionsPanel.lua` (settings page), `Systems/ItemCharges.lua` (tooltip post-calls).

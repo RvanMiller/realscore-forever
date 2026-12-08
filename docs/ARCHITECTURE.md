@@ -26,13 +26,15 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Localization.lua` | `ns.L["English text"]`; missing keys fall back to the English text |
 | `Data/Stats.lua` | Game stat keys → RealScore stat names (`STR`, `HIT`, `RANGED_HIT`, `SP`, …), display labels, which stats are percentages |
 | `Data/Weights.lua` | `ns.TREE_NAMES` and `ns.Weights[CLASS][tree][STAT]` for all 27 class/tree combinations |
-| `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Milestones) |
+| `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Milestones), `ns.ATTUNEMENTS` (raid attunement quests) |
 | `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
 | `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
 | `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats; waits for items that aren't cached yet |
 | `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
 | `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
 | `Systems/Rank.lua` | Milestones (`ns.GearRank` in the code): milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
+| `Systems/Attunements.lua` | Your own raid attunements from completed quests; other players' (shared and from Attune, merged); encoding them for shared scores; turn-ins of attunement quests |
+| `Systems/AttuneAddon.lua` | Other players' raid attunements from the Attune addon: silent surveys, survey answers and guild pushes |
 | `Systems/GearScore.lua` | Traditional GearScore (item level based) |
 | `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
 | `Systems/Share.lua` | Sends and receives scores between RealScore users |
@@ -57,7 +59,8 @@ yourself:        (no inspect) ────────────────�
                                                    ▼
                      ns.GetWeights + ns.ScoreGear  → RealScore
                      ns.ScanGearScore              → GearScore
-                     ns.GearRank                   → Milestones (stars)
+                     ns.GearRank                   → Milestones (stars; attunements:
+                                                     yours from quests, others' if shared)
                                                    ▼
           callback({ unit, spec, scan, weights, score, gearScore, rank, talents })
 ```
@@ -79,10 +82,11 @@ Modules talk through `ns:On(name, fn)` / `ns:Fire(name, ...)` instead of calling
 | Message | Fired when | Main listeners |
 |---|---|---|
 | `LOGIN` | `PLAYER_LOGIN` (saved variables are ready) | Player, Share, Options |
-| `PLAYER_CHANGED` (reason) | Your gear (`"gear"`) or talents (`"spec"`) changed | Player |
+| `PLAYER_CHANGED` (reason) | Your gear (`"gear"`), talents (`"spec"`) or attunements (`"attunement"`) changed | Player |
 | `PLAYER_SCORE_UPDATED` (result) | `ns.playerResult` was recalculated | CharacterSheet, Share, Options |
 | `SETTINGS_CHANGED` | A setting, weight or target changed | CharacterSheet, Share, Options |
 | `DETAILS_KEY_CHANGED` | The details key (`detailsModifier`) was pressed or released | CharacterSheet, UnitTooltip (rebuild a tooltip that is up) |
+| `OTHER_ATTUNEMENTS` (name key) | Another player's raid attunements arrived or changed (shared or from Attune) | UnitTooltip |
 | `OTHER_SCORED` (key, result, talentList) | Another player was scored from a complete inspect, while the inspect log is on | Log |
 
 Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event frame dispatches to it. Register events that might not exist on this client with `ns:RegisterEventIfValid`.
@@ -93,7 +97,7 @@ Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event fra
 
 | Key | Meaning |
 |---|---|
-| `showCharacterScore`, `showUnitTooltip`, `tooltipInspect`, `showItemTooltip`, `showGearRank`, `showGearScore`, `shareScores`, `debug` | Settings (defaults in `Core.lua`) |
+| `showCharacterScore`, `showUnitTooltip`, `tooltipInspect`, `showItemTooltip`, `showGearRank`, `showGearScore`, `shareScores`, `attuneSurvey`, `debug` | Settings (defaults in `Core.lua`) |
 | `detailsModifier` | Key held for tooltip details: `"ALT"` (default), `"SHIFT"` or `"CTRL"` |
 | `weightOverrides[CLASS][tree][STAT]` | Your own stat weights, merged over `Data/Weights.lua` |
 | `milestoneTargets[CLASS][tree][id]` | Your own milestone targets, merged over `Data/Ranks.lua` |
@@ -128,7 +132,17 @@ An opt-in log for tuning weights and milestones from real players' gear (`/reals
 `Systems/Share.lua` sends your own score to other RealScore users over the hidden addon message channel (prefix `RealScore`), to your guild and your group (party, raid or instance):
 
 - At login, when your score changes, and when someone joins your group. At most one message per channel every 15 s; a delayed message carries the latest score.
-- Message: `2:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<stars or ->`. The stars field was added later and may be missing. Anything malformed is ignored, and so is any other protocol number: protocol 1 (0.1.0-beta.2 and earlier) sent RealScores without the spec scale.
+- Message: `2:<CLASS>:<tree 0-3>:<RealScore or ->:<GearScore>:<stars or ->:<attunements or ->`. The stars and attunements fields were added later and may be missing. Attunements are `<attuned flags>/<known flags>` (`ns.EncodeAttunements`, flags from `ns.ATTUNEMENTS`): `1/1` is attuned to Onyxia's Lair, `0/1` not attuned.
+- An inspect can't see attunements, so `ns:GetUnitScore` takes an inspected player's from their shared score, if any, for the Raid attunements milestone.
+
+## Attunements from the Attune addon
+
+`Systems/AttuneAddon.lua` reads the Attune addon's messages (prefix `Attune_Channel`; a copy of Attune is in `docs/sample_addons/Attune`, not in the repository), for players who use Attune but not RealScore:
+
+- After `ns:GetUnitScore` scores another player whose attunements are unknown, `ns.RequestAttuneSurvey` whispers them `SILENTSURVEY`, once per player per session, out of combat, same faction only, while `attuneSurvey` is on. Their Attune answers by itself with `<name>|TOON|...`, one `<name>|DONE|<attune>-<step>` per recorded step, and `<name>|OVER`. Nothing shows in their chat; their Attune's Logs tab notes the request.
+- Answers are only accepted from players RealScore surveyed. A survey answer is complete: an attunement it doesn't report is not done. Guild pushes (`<name>|SILENTDONE|<step>`, when someone completes a step) only mark that attunement done.
+- `ns.GetKnownAttunements(nameKey)` merges the shared score's attunements with Attune's (the share wins where both say something). When either changes, `ns.OtherAttunementsChanged` updates that player's cached rank (`ns.UpdateRankAttunements`, found by the cache entry's `nameKey`) and fires `OTHER_ATTUNEMENTS`, which rebuilds their tooltip if it is up.
+- Addon messages go through `ns:OnAddonMessage(prefix, fn)` in `Core.lua`, which registers the prefix and dispatches `CHAT_MSG_ADDON` by prefix. Anything malformed is ignored, and so is any other protocol number: protocol 1 (0.1.0-beta.2 and earlier) sent RealScores without the spec scale.
 - Stored by sender name (`Ambiguate(sender, "none")`) in `ns.sharedScores`.
 - A shared score is whatever the other player's addon reports, so tooltips label it "shared", and a score from an inspect always takes its place.
 

@@ -5,7 +5,7 @@ RealScore shows three numbers for a character. This document explains how each i
 | | Answers | Source |
 |---|---|---|
 | **RealScore** | How strong is this gear for this spec? | `Systems/Score.lua`, `Data/Weights.lua` |
-| **Milestones** (a star each) | Has this gear reached the milestones that matter for this role (hit cap, crit immunity, epic gear, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
+| **Milestones** (a star each) | Has this character reached the milestones that matter for this role (hit cap, crit immunity, epic gear, raid attunements, …)? | `Systems/Rank.lua`, `Data/Ranks.lua` |
 | **GearScore** | The traditional item-level score other addons show | `Systems/GearScore.lua` |
 
 ## RealScore
@@ -60,7 +60,7 @@ Not handled yet: an off-hand while you wear a two-hander, and items your class c
 
 ## Milestones
 
-One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). They show whether the gear has reached the caps that matter; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
+One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 4, damage dealers 3, healers 2 for now). They show whether the gear has reached the caps that matter, and whether the character is attuned to the raids; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
 
 - **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
@@ -77,12 +77,23 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 | Hit cap | caster | 17% hit | Confirmed (WoW Forever cap) |
 | Crit immunity | tank | 440 defense (300 base at level 60 + 140) | Classic's number against level 63 bosses; unconfirmed in Forever |
 | Epic gear | all | Every gear slot epic, item level 60+ | Fixed target; a "raid geared" marker |
+| Raid attunements | all | Attuned to every raid in `ns.ATTUNEMENTS` (Onyxia's Lair for now) | Fixed target |
 
 Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
 
 **Epic gear** isn't a stat total: every gear slot (ranged and relic included) must hold an epic item of item level 60 or more. The off hand doesn't count while the main hand is two-handed. Progress counts slots ("15 / 16 slots"); the details add nothing more. Its target can't be changed with `/realscore cap`.
 
-Healers have only the epic gear milestone so far.
+**Raid attunements** isn't about gear either: a star when the character is attuned to every raid in `ns.ATTUNEMENTS` (`Data/Ranks.lua`). An attunement is done when any of its quests is completed: for Onyxia's Lair, Drakefire Amulet (6502, Alliance) or Blood of the Black Dragon Champion (6602, Horde). Progress counts raids ("0 / 1 raids"), and the details name the raids still missing.
+
+- Yourself: `C_QuestLog.IsQuestFlaggedCompleted`, checked again when you turn in an attunement quest.
+- Other players: their quests can't be read through an inspect. Two sources:
+  - RealScore users share theirs in the score message (`Systems/Share.lua`).
+  - The Attune addon (`Systems/AttuneAddon.lua`): after scoring a player whose attunements are still unknown, RealScore whispers their Attune one silent survey per session, and Attune answers with every step it has recorded. Attune's guild pushes (sent when someone completes a step) are read too. An attunement counts as done when Attune reports any of its `attuneSteps`.
+  - Where both say something, RealScore's share wins (it reads the quests themselves). Attunements that arrive after the inspect update the cached stars and the tooltip.
+  - For anyone else the milestone is "unknown": it gives no star, but still counts toward the role's number of stars.
+- Adding a raid: add an entry with a new `flag` (2, 4, 8, ...) to `ns.ATTUNEMENTS`, with its quest IDs and Attune's step keys for it (`AttuneData.lua` in Attune: the "Turn In" step of the final quest and the "End" step). Never change or reuse a flag: other RealScore versions read them. A version that doesn't know a raid yet sends it as unknown, not as missing.
+
+Healers have only the epic gear and raid attunements milestones so far.
 
 ### Ideas for the next milestones
 
