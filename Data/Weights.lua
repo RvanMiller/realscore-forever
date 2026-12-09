@@ -122,10 +122,14 @@ ns.Weights = {
         -- 1 Balance
         Caster({ SP_ARCANE = 0.5, SP_NATURE = 0.5, SPI = 0.3, MP5 = 0.8 }),
         -- 2 Feral Combat (cat and bear share a tree; weights lean cat with some bear value).
-        -- Forever reportedly adds weapon scaling to forms: MH_DPS is a guess.
+        -- In Forever, form attacks use the weapon: "Paw damage is normalized to always be
+        -- Weapon DPS * 1" (Method's Forever Feral guide), so a weapon DPS point is a white
+        -- damage point, as for a Warrior's two-hander, and Shred (a share of paw damage)
+        -- scales with it too; Claw and Rake add flat damage. Hence MH_DPS below a Warrior's
+        -- 3.0-3.5. Strength is 2 AP and Agility 1 AP plus crit (1% per 20) in cat form.
         {
             AGI = 1.0, STR = 0.9, AP = 0.45, FERAL_AP = 0.45, STA = 0.4, ARMOR = 0.02,
-            HIT = 1.2, CRIT = 1.1, EXPERTISE = 0.8, HASTE = 0.8, DEF = 0.5, DODGE = 0.8, MH_DPS = 1.0,
+            HIT = 1.2, CRIT = 1.1, EXPERTISE = 0.8, HASTE = 0.8, DEF = 0.5, DODGE = 0.8, MH_DPS = 2.5,
         },
         -- 3 Restoration
         Healer({ SPI = 0.6 }),
@@ -181,10 +185,11 @@ ns.Weights = {
             AGI = 1.0, STR = 0.55, AP = 0.55, STA = 0.1,
             HIT = 1.5, CRIT = 1.2, EXPERTISE = 1.0, HASTE = 1.0, MH_DPS = 3.0, OH_DPS = 1.8,
         },
-        -- 2 Combat
+        -- 2 Combat. Off hand 0.6 of the main hand, like Fury: both take Dual Wield
+        -- Specialization, and Sinister Strike and finishers use the main hand only.
         {
             AGI = 1.0, STR = 0.55, AP = 0.55, STA = 0.1,
-            HIT = 1.6, CRIT = 1.1, EXPERTISE = 1.1, HASTE = 1.1, MH_DPS = 3.0, OH_DPS = 2.2,
+            HIT = 1.6, CRIT = 1.1, EXPERTISE = 1.1, HASTE = 1.1, MH_DPS = 3.0, OH_DPS = 1.8,
         },
         -- 3 Subtlety
         {

@@ -604,8 +604,8 @@ local function CmdWeights(args)
     end
     local scale, main = ns.SpecScale({ class = class, tree = tree })
     if main then
-        print(string.format("  Main stat: %s. Scores use these weights x %g (what %s costs on items),"
-            .. " so scores compare across specs.", ns.ScoreStatLabel(main), scale, ns.ScoreStatLabel(main)))
+        print(string.format("  Main stat: %s. Scores use these weights x %g (the %s role's scale),"
+            .. " so scores compare across specs.", ns.ScoreStatLabel(main), scale, ns.SpecRole({ class = class, tree = tree }) or "?"))
     end
     print("  Change one with /realscore weight <STAT> <value>, e.g. /realscore weight HIT 1.6")
 end

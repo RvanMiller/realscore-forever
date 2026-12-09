@@ -186,6 +186,9 @@ end
 
 ns:On("OTHER_SCORED", function(key, result, talentList)
     if not ns.db.logInspects then return end
+    -- An inspect that returned no gear at all (seen once: a level 60 Mage
+    -- with 0 items) says nothing about the player, and would skew tuning.
+    if #result.scan.items == 0 then return end
     local log = Log()
     if not log then return end
     local snapshot = Snapshot(key, result, talentList)

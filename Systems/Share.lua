@@ -10,9 +10,10 @@
 -- ns.EncodeAttunements; they let an inspect count the Raid attunements
 -- milestone, which can't be seen otherwise.
 -- Protocol 2: RealScores are scaled by spec (ns.SpecScale). Protocol 1 scores
--- aren't, so they're ignored rather than shown next to scaled ones. (Every
--- scale is 1 for now, see ns.STAT_BUDGET; the protocol stays 2 so scales can
--- return without another bump.)
+-- aren't, so they're ignored rather than shown next to scaled ones. (Up to
+-- 0.1.0-beta.6 every scale was 1; those versions still send protocol 2, so
+-- their casters' shared scores are lower and their healers' and tanks' higher
+-- than this version's, until they update. An inspect replaces a shared score.)
 --
 -- Shared scores are what the other player's addon reports, so they can't be
 -- verified: tooltips label them "shared", and a score from an inspect always

@@ -139,21 +139,27 @@ function ns.StatName(key)
     return nil
 end
 
--- Item budget: what one point of a stat costs an item, in points of a primary
--- stat (Strength = 1). Items of the same level and quality have about the same
--- budget whatever stats they carry, which is what lets scores compare across
--- specs (ns.SpecScale in Systems/Score.lua). Only main stats
--- (ns.ROLE_MAIN_STATS) are used for now.
+-- Item budget: what one point of a stat is worth on an item, in points of a
+-- primary stat (Strength = 1). A spec's scores are multiplied by its main
+-- stat's budget (ns.SpecScale in Systems/Score.lua), so that equally good gear
+-- scores about the same whatever the spec. Only main stats (ns.ROLE_MAIN_STATS)
+-- are used.
 --
--- Spell damage and healing are 1 for now, so every spec's scale is 1. Their
--- Classic-era costs (spell damage 0.86, healing 0.45) scaled healers and
--- casters down, but they already scored well below physical specs in game:
--- weapon DPS (weighted 3+ per point) dominates physical scores and isn't
--- budgeted here. To be set again from inspect logs of comparable gear.
+-- These are fitted from inspect logs, not taken from Classic's item costs
+-- (spell damage 0.86, healing 0.45), which miss what drives the scores: weapon
+-- DPS (weighted 3+ per point) for physical specs, free plate armor for tanks,
+-- secondary stats weighted below their cost. The fit: at level 60, each
+-- role's median RealScore / GearScore (GearScore being item-level based, a
+-- spec-neutral measure of how good the gear is) matches melee's, which stays
+-- at 1. December 2026 export, 351 players at level 60:
+--   melee 0.715 (1), ranged 0.677 (left at 1: AGI is also melee's main stat),
+--   caster 0.604 -> SP 1.18, healer 0.859 -> HEAL 0.83, tank 1.032 -> STA 0.69.
+-- Refit with tools/inspect_log_to_sqlite.py when more data comes in.
 ns.STAT_BUDGET = {
-    STR = 1, AGI = 1, STA = 1, INT = 1, SPI = 1,
-    SP = 1,   -- spell damage, all schools (Classic cost about 0.86)
-    HEAL = 1, -- healing (Classic cost about 0.45: an item carries about twice as much as Strength)
+    STR = 1, AGI = 1, INT = 1, SPI = 1,
+    STA = 0.69,  -- tanks: plate armor and Stamina come with every tank item
+    SP = 1.18,   -- casters: spell damage, all schools
+    HEAL = 0.83, -- healers
 }
 
 -- English labels for RealScore stats (translated through ns.L, see ns.ScoreStatLabel).

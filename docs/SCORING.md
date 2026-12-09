@@ -36,18 +36,29 @@ The starting weights are rough Classic-era estimates and need tuning with real c
 
 ### Spec scale
 
-Weights are written in each spec's own units (its main stat = 1.0), but main stats don't cost items the same: in Classic, an item of a given level carries about twice as much healing as Strength. In theory a healer would then score about twice as much as a warrior in equally good gear (in game they score less, see below). So each spec's weights are multiplied by one scale factor (`ns.SpecScale` in `Systems/Score.lua`):
+Weights are written in each spec's own units (its main stat = 1.0), but equally good gear doesn't give every spec the same total: healing gear carries a lot of healing, every tank item comes with plate armor, and weapon DPS drives physical scores. So each spec's weights are multiplied by one scale factor (`ns.SpecScale` in `Systems/Score.lua`):
 
 `spec scale = item budget of the main stat ÷ the main stat's weight`
 
 - **Main stat:** the role's main stat (`ns.ROLE_MAIN_STATS` in `Data/Weights.lua`) the spec weights highest: Strength or Agility for melee, Agility for ranged, spell damage for casters, healing for healers, Stamina for tanks.
-- **Item budget** (`ns.STAT_BUDGET` in `Data/Stats.lua`): what one point costs an item, with Strength = 1. **Every main stat is 1 for now, so every spec's scale is 1.** Classic-era costs would be spell damage 0.86 and healing 0.45, but with them healers (× 0.45) and casters (× 0.86) scored even further below physical specs than they already did in game. The theory misses what drives physical scores (see the reference-gear check below), so the costs wait for real data.
-- The result: a score is the item budget spent on what the spec wants.
+- **Item budget** (`ns.STAT_BUDGET` in `Data/Stats.lua`): Strength and Agility 1, spell damage 1.18, healing 0.83, Stamina 0.69. Since every spec weights its main stat 1.0, these are the role scales.
+- **Fitted from inspect logs**, not from Classic's item costs (spell damage 0.86, healing 0.45), which miss what drives the scores. GearScore is item-level based, so at the population level it measures how good gear is the same way for every spec. The budgets make each role's median RealScore ÷ GearScore at level 60 match melee's (0.715):
+
+  | Role | Players (level 60) | RealScore ÷ GearScore, scale 1 | Budget |
+  |---|---|---|---|
+  | Melee | 123 | 0.715 | STR/AGI 1 (anchor) |
+  | Ranged | 41 | 0.677 | AGI 1 (left as is: Agility is also melee's main stat, and 5% is within noise) |
+  | Caster | 101 | 0.604 | SP 1.18 |
+  | Healer | 47 | 0.859 | HEAL 0.83 |
+  | Tank | 39 | 1.032 | STA 0.69 |
+
+  Data: the first shared export (December 2026), 779 players, of whom 351 were level 60 with at least 15 items (players wearing their other spec's gear, scoring under 0.2 × GearScore, left out). Mean and median agree within 0.01; levels 55–59 (52 players) point the same way. Tank armor stays at 0.05 per point: with about 6,000 armor and 6,000 health against a level 63 boss, a point of armor adds about 0.05 of a Stamina point's effective health, so it compares tank items correctly; the free armor's effect across roles is what the tank budget corrects.
+- The result: equally good gear scores about the same for every role, at the level of melee scores.
 - The user's own main-stat weight counts: setting healing to 2 scales the spec by 0.5, so the other weights become relatively smaller instead of the score doubling.
 - Score breakdowns (`/realscore score`, the character sheet with Alt) show the weights already scaled, so amount × weight = points still adds up. `/realscore weights` shows the weights as written, and the scale.
 - Talents that raise a weight (`ns.TALENT_WEIGHTS`) don't change the scale.
 
-**Checking the scales with reference gear (to do).** The item budget model misses things: weapon DPS isn't budgeted like other stats (physical specs weight it 3.0–3.5 per point, so a 45 DPS main hand is worth about 135 points, more than most armor pieces, while a healer's or caster's weapon carries healing or spell damage), healers' and casters' secondary stats such as Intellect are weighted well below what they cost an item, physical specs lose hit past the cap, and Forever may have changed what healing and spell damage cost. Inspect logs (`/rscore log on`) of similarly geared players across roles are the data for this. The check is to score a reference set per spec (pre-raid best in slot, and a raid best-in-slot set) and see whether those land close together across specs; if a role sits well above or below, adjust its budget. The same reference sets could later drive best-in-slot milestones (below).
+**Refitting.** Run `tools/inspect_log_to_sqlite.py` over the exports and compute, per role, the median `real_score / gear_score` of `latest_snapshots` at level 60; a role's new budget is its current budget × melee's median ÷ its median. Within a role specs still differ (at level 60, Rogues around 600 against Retribution Paladins around 450 in similar gear): that is the weights within the specs, the next thing to tune. A further check would be reference sets per spec (pre-raid and raid best in slot), which could also drive best-in-slot milestones (below).
 
 ### Item tooltips
 
@@ -124,5 +135,5 @@ If WoW Forever rescaled item levels, its GearScore range will differ from other 
 - Whether defense on items is defense skill, and whether 440 total defense makes a tank crit-immune in Forever.
 - What `GetHitModifier` returns in Forever: the full total or only the part not from gear (`/realscore diag`).
 - Whether scores look sensible across characters and specs (weight calibration and spec scales).
-- What each spec's scale should be (all 1 for now; Classic's item costs, healing 0.45 and spell damage 0.86, made healers and casters score even lower).
+- Whether the role scales fitted from the first export hold up with more players' exports, and for the specs with few players so far (Destruction Warlock, Fire Mage, Assassination Rogue).
 - Whether Forever rescaled item levels (GearScore range).

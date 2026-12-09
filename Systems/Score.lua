@@ -131,12 +131,11 @@ end
 
 -- ------------------------------------------------------------
 -- Spec scale: makes scores compare across specs. Weights are in each spec's
--- own units (its main stat = 1.0), but main stats cost items different
--- amounts: an item carries about twice as much healing as Strength. Scaling
--- by the main stat's item budget (ns.STAT_BUDGET) puts every spec's score in
--- item budget spent on what the spec wants, so equally good gear for two
--- specs scores about the same. Every budget is 1 for now, so every scale is
--- 1 until the budgets are set from in-game data (see ns.STAT_BUDGET).
+-- own units (its main stat = 1.0), but equally good gear doesn't give every
+-- spec the same total: healing gear carries a lot of healing, tanks get plate
+-- armor for free. Scaling by the main stat's item budget (ns.STAT_BUDGET,
+-- fitted from inspect logs) puts the specs' scores on one scale, so equally
+-- good gear for two specs scores about the same.
 -- ------------------------------------------------------------
 
 -- The scale for a spec's scores, and its main stat (ns.ROLE_MAIN_STATS).
