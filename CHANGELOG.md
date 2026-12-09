@@ -2,9 +2,9 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-beta.6 (2026-12-09)
 
-To test: on a character that hasn't answered yet, a "Help improve RealScore?" dialog appears a few seconds after login. Say yes, hover over a few players, then `/rscore export`. The window should show an export string and counts. "I sent this" should empty `/rscore log` and `/rscore unknowns`, while Close should keep them. Saving the string to a file and running `python tools/inspect_log_to_sqlite.py <file> --dump` should print it back.
+To test: a "Help improve RealScore?" dialog appears a few seconds after login. Say yes, hover over a few players, then `/rscore export`. The window should show an export string and counts. "I sent this" should empty `/rscore log` and `/rscore unknowns`, while Close should keep them.
 
 ### Added
 
