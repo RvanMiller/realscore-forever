@@ -386,14 +386,22 @@ local function Readable(value)
     return type(value) == "string" and not ns.IsSecret(value) and value ~= "" and value or nil
 end
 
--- A unit's name as "Name", or "Name-Realm" for another realm: the same form
--- as Ambiguate(sender, "none") gives for addon message senders. nil if hidden.
+-- In WoW Forever, UnitName's second result is the character's surname, not a
+-- realm (the inspect log saved name "Lips", realm "Tinyheals").
+local interface = select(4, GetBuildInfo())
+local IS_FOREVER = type(interface) == "number" and interface >= 16000 and interface < 20000
+
+-- A unit's name in the form addon messages use for their sender (after
+-- Ambiguate(sender, "none")) and accept as a whisper target: "First Last"
+-- in Forever, the same as the Attune addon's character key; elsewhere
+-- "Name", or "Name-Realm" for another realm. nil if hidden.
 function ns.UnitNameKey(unit)
-    local name, realm = ns.Call(UnitName, unit)
+    local name, extra = ns.Call(UnitName, unit)
     name = Readable(name)
     if not name then return nil end
-    realm = Readable(realm)
-    return realm and (name .. "-" .. realm) or name
+    extra = Readable(extra)
+    if not extra then return name end
+    return name .. (IS_FOREVER and " " or "-") .. extra
 end
 
 -- A stable key for a player unit, or nil if it can't be read.
@@ -499,6 +507,8 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         local score = weights and ns.ScoreGear(scan, weights, ns.ScoreHitCap(spec, talents)) or nil
         local gearScore = ns.ScanGearScore(scan, spec.class)
         local level = ns.Num(ns.Call(UnitLevel, unit))
+        -- An attunement quest's reward they wear proves the attunement.
+        if not isPlayer then ns.NoteAttunementGear(ns.UnitNameKey(unit), scan) end
         local rank = ns.GearRank(spec, scan, {
             talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
             -- Others' quests can't be read: only what their RealScore or Attune addon shared.

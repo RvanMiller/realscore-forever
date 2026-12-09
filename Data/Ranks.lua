@@ -80,6 +80,8 @@ ns.ROLE_LABELS = {
 --            its AttuneData.lua) that mean attuned; any one reported done
 --            counts (Systems/AttuneAddon.lua). The turn-in of the same quest
 --            and Attune's "End" step.
+--   proofItems : item IDs only the attunement quest gives; one worn by an
+--            inspected player proves the attunement (Systems/Attunements.lua).
 -- Quest IDs from ForeverDungeonJournal's attunement quests (Core/Journal.lua).
 ns.ATTUNEMENTS = {
     {
@@ -91,6 +93,11 @@ ns.ATTUNEMENTS = {
         attuneSteps = {
             "40-265", "40-270",           -- Alliance (Attune 40): Drakefire Amulet turned in, Attuned
             "30-265", "30-268", "30-270", -- Horde (Attune 30): Blood of the Black Dragon Champion turned in, Rexxar, Attuned
+        },
+        -- Items only the attunement quest gives: seen on an inspected
+        -- player, they prove it (Systems/Attunements.lua).
+        proofItems = {
+            16309, -- Drakefire Amulet, the reward of both factions' quest
         },
     },
 }

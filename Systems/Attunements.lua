@@ -3,8 +3,10 @@
 --
 -- Your own come from completed quests. Another player's quests can't be
 -- read, so theirs are only known when their RealScore shares them
--- (Systems/Share.lua) or their Attune addon reports them
--- (Systems/AttuneAddon.lua); otherwise the milestone shows "unknown".
+-- (Systems/Share.lua), their Attune addon reports them
+-- (Systems/AttuneAddon.lua), or they wear an item only the attunement quest
+-- gives (proofItems, seen when scoring them); otherwise the milestone
+-- shows "unknown".
 --
 -- Attunement tables: { [id] = true (attuned) / false (not) }; an id left out
 -- is unknown.
@@ -32,20 +34,52 @@ function ns.GetPlayerAttunements()
     return result
 end
 
+-- Item ID -> attunement id, for items only its quest gives (proofItems).
+local PROOF_ITEMS = {}
+for _, attunement in ipairs(ns.ATTUNEMENTS) do
+    for _, itemID in ipairs(attunement.proofItems or {}) do PROOF_ITEMS[itemID] = attunement.id end
+end
+
+-- Attunements proven by gear seen this session: [name key] = { [id] = true }.
+ns.attunementGearProof = {}
+
+-- Records the attunements another player's worn gear proves, from a
+-- ns:ScanGear result. Proof is kept for the session: taking the item off
+-- doesn't undo the quest.
+function ns.NoteAttunementGear(nameKey, scan)
+    if not (nameKey and scan and scan.items) then return end
+    for _, item in ipairs(scan.items) do
+        local itemID = type(item.link) == "string" and tonumber(item.link:match("item:(%d+)"))
+        local id = itemID and PROOF_ITEMS[itemID]
+        if id then
+            local proof = ns.attunementGearProof[nameKey] or {}
+            ns.attunementGearProof[nameKey] = proof
+            if not proof[id] then
+                proof[id] = true
+                ns:Debug(nameKey .. " wears item " .. itemID .. ": attuned (" .. id .. ")")
+            end
+        end
+    end
+end
+
 -- Another player's attunements by name key (ns.UnitNameKey), or nil if
 -- unknown: what their RealScore shared, with what their Attune addon
 -- reported filling in the raids RealScore didn't say (RealScore reads the
--- quests themselves, so it wins where both say something).
+-- quests themselves, so it wins where both say something). An attunement
+-- proven by their gear is done whatever the others say: Attune can miss a
+-- quest finished before it was installed.
 function ns.GetKnownAttunements(nameKey)
     if not nameKey then return nil end
     local shared = ns.sharedScores and ns.sharedScores[nameKey]
     local fromShare = shared and shared.attunements
     local fromAttune = ns.GetAttuneAddonAttunements and ns.GetAttuneAddonAttunements(nameKey)
-    if not (fromShare and fromAttune) then return fromShare or fromAttune end
+    local proof = ns.attunementGearProof[nameKey]
+    if not proof and not (fromShare and fromAttune) then return fromShare or fromAttune end
     local merged = {}
     for _, attunement in ipairs(ns.ATTUNEMENTS) do
-        local value = fromShare[attunement.id]
-        if value == nil then value = fromAttune[attunement.id] end
+        local value = fromShare and fromShare[attunement.id]
+        if value == nil and fromAttune then value = fromAttune[attunement.id] end
+        if proof and proof[attunement.id] then value = true end
         merged[attunement.id] = value
     end
     return merged

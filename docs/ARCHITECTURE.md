@@ -34,7 +34,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
 | `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
 | `Systems/Rank.lua` | Milestones (`ns.GearRank` in the code): milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
-| `Systems/Attunements.lua` | Your own raid attunements from completed quests; other players' (shared and from Attune, merged); encoding them for shared scores; turn-ins of attunement quests |
+| `Systems/Attunements.lua` | Your own raid attunements from completed quests; other players' (shared, from Attune, and proven by worn quest rewards, merged); encoding them for shared scores; turn-ins of attunement quests |
 | `Systems/AttuneAddon.lua` | Other players' raid attunements from the Attune addon: silent surveys, survey answers and guild pushes |
 | `Systems/GearScore.lua` | Traditional GearScore (item level based) |
 | `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
@@ -152,7 +152,7 @@ An opt-in log of what RealScore can't read yet, to fix many gaps at once (`/real
 
 - After `ns:GetUnitScore` scores another player whose attunements are unknown, `ns.RequestAttuneSurvey` whispers them `SILENTSURVEY`, once per player per session, out of combat, same faction only, while `attuneSurvey` is on. Their Attune answers by itself with `<name>|TOON|...`, one `<name>|DONE|<attune>-<step>` per recorded step, and `<name>|OVER`. Nothing shows in their chat; their Attune's Logs tab notes the request.
 - Answers are only accepted from players RealScore surveyed. A survey answer is complete: an attunement it doesn't report is not done. Guild pushes (`<name>|SILENTDONE|<step>`, when someone completes a step) only mark that attunement done.
-- `ns.GetKnownAttunements(nameKey)` merges the shared score's attunements with Attune's (the share wins where both say something). When either changes, `ns.OtherAttunementsChanged` updates that player's cached rank (`ns.UpdateRankAttunements`, found by the cache entry's `nameKey`) and fires `OTHER_ATTUNEMENTS`, which rebuilds their tooltip if it is up.
+- `ns.GetKnownAttunements(nameKey)` merges the shared score's attunements with Attune's (the share wins where both say something). An item only the attunement quest gives (`proofItems` in `ns.ATTUNEMENTS`, such as the Drakefire Amulet), seen on the player when they are scored (`ns.NoteAttunementGear`), marks that attunement done whatever the others say: Attune doesn't always record a quest finished before it was installed. When either changes, `ns.OtherAttunementsChanged` updates that player's cached rank (`ns.UpdateRankAttunements`, found by the cache entry's `nameKey`) and fires `OTHER_ATTUNEMENTS`, which rebuilds their tooltip if it is up.
 - Addon messages go through `ns:OnAddonMessage(prefix, fn)` in `Core.lua`, which registers the prefix and dispatches `CHAT_MSG_ADDON` by prefix. Anything malformed is ignored, and so is any other protocol number: protocol 1 (0.1.0-beta.2 and earlier) sent RealScores without the spec scale.
 - Stored by sender name (`Ambiguate(sender, "none")`) in `ns.sharedScores`.
 - A shared score is whatever the other player's addon reports, so tooltips label it "shared", and a score from an inspect always takes its place.

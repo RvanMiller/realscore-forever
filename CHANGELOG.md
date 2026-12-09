@@ -2,6 +2,16 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- A player wearing the Drakefire Amulet now counts as attuned to Onyxia's Lair, whatever their Attune addon reports: the amulet is the attunement quest's reward. Attune doesn't always record a quest finished before it was installed.
+
+### Fixed
+
+- Players using the Attune addon were never asked for their raid attunements, so the Raid attunements milestone stayed "unknown" for them. RealScore whispered the survey to "First-Surname", a name that reads as a player on another realm, instead of "First Surname". Scores shared by other RealScore users are matched to players by the same name, and now use it too.
+
 ## 0.1.0-beta.3 (2026-12-09)
 
 ### Added

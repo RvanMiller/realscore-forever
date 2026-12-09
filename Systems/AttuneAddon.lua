@@ -117,7 +117,14 @@ local function OnAttuneMessage(text, channel, sender)
         return
     end
     -- The rest answer a survey: only accept answers to ours.
-    if channel ~= "WHISPER" or not ns.attuneSurveys[key] then return end
+    if channel ~= "WHISPER" or not ns.attuneSurveys[key] then
+        -- Shown once per answer; a sender we surveyed under another name
+        -- form would land here.
+        if kind == "TOON" and channel == "WHISPER" then
+            Log("Ignored an answer from " .. tostring(sender) .. ": not surveyed by us")
+        end
+        return
+    end
     if kind == "TOON" then
         answering[key] = answering[key] or {}
     elseif kind == "DONE" then
