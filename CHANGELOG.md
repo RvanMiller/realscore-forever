@@ -2,6 +2,20 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## 0.1.0-beta.7 (2026-12-09)
+
+To test: `/realscore weights` on a tank should show a scale of 0.69, on a healer 0.83 and on a caster 1.18, and on melee and ranged 1. A Feral Druid's tooltip score should rise noticeably, and a Combat Rogue's drop slightly.
+
+### Changed
+
+- Scores now compare across roles. Players with equally good gear used to score very differently by role: tanks highest, then healers, casters lowest. Each role's scores are now scaled, from 779 players' inspected gear: tanks × 0.69, healers × 0.83, casters × 1.18. Melee and ranged are unchanged. `/realscore weights` shows your spec's scale. Scores shared by RealScore 0.1.0-beta.6 and earlier aren't scaled yet, so they can differ from an inspect until those players update.
+- Combat Rogues' off-hand weapon DPS now counts 0.6 of the main hand's (1.8, down from 2.2), as for Fury Warriors: Sinister Strike and finishers use the main hand only.
+- Feral Druids' weapon DPS now counts much more (2.5, up from 1.0). In WoW Forever, cat and bear attacks use the weapon's damage, so the weapon is a big part of a Feral's damage.
+
+### Fixed
+
+- The inspect log no longer saves players whose inspect returned no gear at all.
+
 ## 0.1.0-beta.6 (2026-12-09)
 
 To test: a "Help improve RealScore?" dialog appears a few seconds after login. Say yes, hover over a few players, then `/rscore export`. The window should show an export string and counts. "I sent this" should empty `/rscore log` and `/rscore unknowns`, while Close should keep them.
