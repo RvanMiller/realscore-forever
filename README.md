@@ -4,11 +4,11 @@ A World of Warcraft: Forever addon that rates a character's gear by the stats th
 
 Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows **Milestones** (a star for each milestone reached, such as the hit cap or raid attunements) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
 
-> Status: beta (0.1.0-beta.2). Weights and some targets are starting estimates that still need tuning in game.
+> Status: beta (0.1.0-beta.3). Weights and some targets are starting estimates that still need tuning in game.
 
 ## Features
 
-- **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees. Your spec is the talent tree with the most points.
+- **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees, enchants included. Your spec is the talent tree with the most points.
 - **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon.
 - **Traditional GearScore** (GearScoreLite formula).
 - **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
@@ -54,6 +54,8 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore debug` | Debug messages in chat |
 | `/rscore debug share` | Log score sharing in chat: each message sent and received, and why one was ignored |
 | `/rscore shared` | The scores sent and received this session |
+| `/rscore log [on\|off\|clear]` | Save the gear, talents and scores of every player you inspect, to help tune the weights. Off by default |
+| `/rscore unknowns [on\|off\|clear]` | Save enchants, item stats and "Equip:" lines RealScore can't read. Off by default |
 | `/rscore diag` | Raw hit, defense and talent values, for checking Milestones |
 | `/rscore version` | The addon version |
 
@@ -84,7 +86,8 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 - [x] Count enchants, read from the item's tooltip data.
 - [ ] Enchants with no numbers in their text (Crusader, Fiery Weapon, ...): a table of their stats by enchant ID.
 - [ ] Count item set bonuses.
-- [ ] Item tooltips: compare an off-hand when you wear a two-hander, and skip items your class can't use.
+- [x] Item tooltips: skip items your class can't use.
+- [ ] Item tooltips: compare an off-hand when you wear a two-hander.
 - [ ] Read talents in game languages other than English.
 
 **Later**

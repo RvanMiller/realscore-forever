@@ -2,7 +2,7 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-beta.3 (2026-12-09)
 
 ### Added
 
