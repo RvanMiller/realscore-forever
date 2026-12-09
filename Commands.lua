@@ -759,6 +759,35 @@ local function CmdUnknowns(args)
     print("  At most " .. ns.UNKNOWNS_MAX_ENTRIES .. " of each. Saved to disk at /reload or logout.")
 end
 
+-- /realscore telemetry [on|off]: consent to collect debug data (Systems/Telemetry.lua).
+local function CmdTelemetry(args)
+    local word = args:lower()
+    if word == "on" or word == "off" then
+        ns.SetTelemetryConsent(word == "on")
+        if word == "on" then
+            return ns:Print("Debug data collection on. Thanks! Share it any time with /realscore export.")
+        end
+        return ns:Print("Debug data collection off. What was already collected stays until you share it"
+            .. " (/realscore export) or delete it (/realscore log clear, /realscore unknowns clear).")
+    end
+    if word ~= "" then
+        return ns:Print("Usage: /realscore telemetry [on|off]")
+    end
+    local consent = ns.db.telemetryConsent
+    ns:Print("Debug data collection: " .. (consent and "|cff00ff00on|r" or consent == false and "off" or "not asked yet")
+        .. ". It saves the gear, talents and scores of players you inspect, and item stats and enchants"
+        .. " RealScore can't read, on this computer.")
+    local snapshots, unknowns = ns.TelemetryCounts()
+    print("  Ready to share: " .. snapshots .. " inspected players' snapshots, " .. unknowns
+        .. " unreadable stats and enchants.")
+    print("  Nothing is sent unless you export it, and exports never include player names, guilds or GUIDs.")
+    print("  /realscore export - copy it to share; /realscore telemetry on|off - start or stop collecting")
+end
+
+local function CmdExport()
+    ns.ShowExportWindow()
+end
+
 local function CmdOptions()
     ns.OpenOptions()
 end
@@ -783,6 +812,8 @@ local commands = {
     shared = CmdShared,
     log = CmdLog,
     unknowns = CmdUnknowns,
+    telemetry = CmdTelemetry,
+    export = CmdExport,
     version = CmdVersion,
 }
 
@@ -806,6 +837,8 @@ local function PrintHelp()
     print("  /realscore shared - scores sent and received this session")
     print("  /realscore log [on|off|clear] - save inspected players' gear and scores, for tuning")
     print("  /realscore unknowns [on|off|clear] - save enchants and stats RealScore can't read")
+    print("  /realscore telemetry [on|off] - collect anonymized debug data (both logs) to help tune RealScore")
+    print("  /realscore export - copy the collected debug data to share it")
     print("  /realscore version - show the addon version")
 end
 

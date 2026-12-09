@@ -6,7 +6,7 @@ For the scoring formulas see [SCORING.md](SCORING.md). For the WoW Forever API f
 
 ## Load order and layers
 
-Files load in the order `RealScore.toc` lists them. Every file gets the shared namespace table with `local _, ns = ...`; nothing is global except `RealScoreDB` and `RealScoreLog` (saved variables) and the slash command.
+Files load in the order `RealScore.toc` lists them. Every file gets the shared namespace table with `local _, ns = ...`; nothing is global except the saved variables (`RealScoreDB`, `RealScoreLog`, `RealScoreUnknowns`), the slash command, and the named frames `RealScoreConsentFrame` and `RealScoreExportFrame` (the export window's name is in `UISpecialFrames`, so Escape closes it).
 
 | Layer | Files | Role |
 |---|---|---|
@@ -41,6 +41,8 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Systems/Share.lua` | Sends and receives scores between RealScore users |
 | `Systems/Log.lua` | The inspect log (opt-in): saves inspected players' gear, talents and scores to `RealScoreLog` for tuning |
 | `Systems/Unknowns.lua` | The unknowns log (opt-in): saves enchants, stat keys and "Equip:" lines RealScore can't read to `RealScoreUnknowns` |
+| `Systems/Telemetry.lua` | Sharing debug data (opt-in): consent, the anonymized export payload and its encoding |
+| `UI/Telemetry.lua` | The consent dialog, the export window and the reminder to share |
 | `UI/CharacterSheet.lua` | Score, stars and GearScore at the bottom-left of the character model, breakdown on hover |
 | `UI/UnitTooltip.lua` | Scores in player tooltips; inspects on mouseover |
 | `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear; nothing for items your class can never equip |
@@ -105,6 +107,9 @@ Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event fra
 | `milestoneTargets[CLASS][tree][id]` | Your own milestone targets, merged over `Data/Ranks.lua` |
 | `logInspects` | Whether the inspect log is on (`/realscore log on`) |
 | `logUnknowns` | Whether the unknowns log is on (`/realscore unknowns on`) |
+| `telemetryConsent` | The answer to the consent dialog: `nil` (not asked yet), `true` or `false` |
+| `telemetryId` | A random ID for this installation, sent in exports as `reporter` |
+| `telemetryReminded` | When the last reminder to share was shown, or the export window last opened (Unix time) |
 
 New settings need a default in `Core.lua`; missing keys are filled in at `ADDON_LOADED`.
 
@@ -137,6 +142,17 @@ An opt-in log of what RealScore can't read yet, to fix many gaps at once (`/real
 - While `logUnknowns` is on, `ns.CheckItemForUnknowns(link)` checks each item once per session: every item in a gear scan (yours and inspected players') and every piece of gear whose tooltip you see, also other classes' gear and with item scores hidden.
 - It saves three lists, each kept to 1000 entries: `enchants` (enchant text not understood, by enchant ID), `stats` (`GetItemStats` keys that `ns.StatName` doesn't map) and `equip` (each kind of "Equip:" line, numbers as `#`, with the stat keys that item reported, to find effects `GetItemStats` leaves out).
 - Each entry keeps the first item it was seen on (item string and name), how many items it was seen on, and when it was first and last seen.
+
+## Sharing debug data
+
+Players can share the two logs with the author, the way QuestieTrace does it for Questie (a copy is in `docs/sample_addons/QuestieTrace`, not in the repository). Addons can't use the network or write files, so the player copies an export string and pastes it somewhere by hand.
+
+- **Consent.** A few seconds after the first login, `UI/Telemetry.lua` asks once, in its own dialog (not a `StaticPopup`, which can spread taint). Yes turns on both logs; no turns them off. The answer is `telemetryConsent`; the settings page checkbox and `/realscore telemetry on|off` change it. The logs' own commands still work on their own, for development.
+- **Export.** `/realscore export` (also the settings page button and the reminder's chat link) opens a window that builds the export string in a coroutine over several frames. The string is `!RealScore:1!` + base64(Deflate(CBOR(payload))) + `!End:RealScore:1!`, made with the game's `C_EncodingUtil` and a base64 encoder in Lua (no libraries). The text box is single-line on purpose: a multi-line box stalls on very long text. If the client lacks `C_EncodingUtil`, the window asks for the saved variables file instead.
+- **Anonymized.** The payload holds every snapshot and unknowns entry in the logs. Snapshots carry only the fields in `EXPORTED_FIELDS`, plus an anonymous player ID from `RealScoreLog.playerIds` (player key → random ID, never exported) in place of the key, GUID, name, surname and guild. A new snapshot field is only shared once it is added to that list. The payload also has `reporter` (`telemetryId`), the addon version, client build and locale.
+- **"I sent this".** Only this button removes what the string held from the logs (snapshots replaced since, by seeing that player again, stay and go into the next export), so closing the window loses nothing. A snapshot can therefore arrive twice; the tool keeps the copy with the latest `lastSeen`.
+- **Reminder.** With consent given, at least 25 snapshots to share and no reminder or export for a day, entering a resting area prints a chat line with a `realscore:export` link that opens the window.
+- **Receiving.** `ns.REPORT_URL` is the address shown in the window; while it is empty the window asks players to send the text to the author. `tools/inspect_log_to_sqlite.py` reads files of export strings (any number per file, line breaks allowed) along with saved variables files, into the same database; their `player_key` is `<reporter>:<player ID>`. `--dump` prints them as JSON.
 
 ## Sharing scores
 

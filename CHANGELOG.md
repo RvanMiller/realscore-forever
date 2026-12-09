@@ -2,6 +2,14 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+To test: on a character that hasn't answered yet, a "Help improve RealScore?" dialog appears a few seconds after login. Say yes, hover over a few players, then `/rscore export`. The window should show an export string and counts. "I sent this" should empty `/rscore log` and `/rscore unknowns`, while Close should keep them. Saving the string to a file and running `python tools/inspect_log_to_sqlite.py <file> --dump` should print it back.
+
+### Added
+
+- Help tune RealScore by sharing debug data. The first time you log in, RealScore asks whether it may collect the gear, talents and scores of players you inspect, and item stats and enchants it can't read yet. Change your answer any time on the settings page or with `/rscore telemetry on|off`. The data stays on your computer: `/rscore export` (or "Share data..." on the settings page) shows it as text to copy and send, and nothing leaves unless you do that. Exports never include player names, guilds or GUIDs. Click "I sent this" after sending, so the next export only has new data. With enough to share, RealScore reminds you at most once a day, when you are in an inn or a city.
+
 ## 0.1.0-beta.5 (2026-12-09)
 
 To test: on a Hunter with Survival Tactics, `/realscore diag` should show no hit from it, and the hit cap milestone should count only gear and other talents.

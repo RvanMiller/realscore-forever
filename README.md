@@ -17,6 +17,7 @@ Item level can mislead: a lower-level item with the right stats for your spec is
 - **Score sharing** between RealScore users in your group and guild.
 - **More details on a key**: hold Alt (or Shift or Ctrl, chosen on the settings page) over a player or your character sheet scores to see each milestone and exactly how its amount adds up.
 - **Your own weights and targets** per spec, saved between sessions.
+- **Help tune RealScore** (opt-in): when you first log in, RealScore asks whether it may collect debug data (the gear, talents and scores of players you inspect, and item stats and enchants it can't read yet). It stays on your computer: nothing is sent unless you export it yourself with `/rscore export` and paste it, and exports never include player names, guilds or GUIDs.
 - A settings page under Options → AddOns → RealScore.
 
 ## Requirements
@@ -56,6 +57,8 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore shared` | The scores sent and received this session |
 | `/rscore log [on\|off\|clear]` | Save the gear, talents and scores of every player you inspect, to help tune the weights. Off by default |
 | `/rscore unknowns [on\|off\|clear]` | Save enchants, item stats and "Equip:" lines RealScore can't read. Off by default |
+| `/rscore telemetry [on\|off]` | Collect debug data to help tune RealScore (both logs above), and how much is ready to share. Asked once at first login |
+| `/rscore export` | Open the window with the collected debug data to copy and share, anonymized |
 | `/rscore diag` | Raw hit, defense and talent values, for checking Milestones |
 | `/rscore version` | The addon version |
 

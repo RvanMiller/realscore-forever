@@ -20,6 +20,8 @@
 -- }
 -- items: how many different items it was seen on; item and name: the first
 -- item (item string and name); first and last: Unix times.
+-- Shared entries (Systems/Telemetry.lua) are removed once the player confirms
+-- they sent them. None of this identifies a player.
 local _, ns = ...
 
 local SCHEMA = 1
@@ -139,3 +141,21 @@ function ns.SetUnknownsLog(on)
 end
 
 ns.UNKNOWNS_MAX_ENTRIES = MAX_ENTRIES
+
+-- ------------------------------------------------------------
+-- For sharing (Systems/Telemetry.lua)
+-- ------------------------------------------------------------
+
+ns.UNKNOWNS_SCHEMA = SCHEMA
+ns.UNKNOWNS_LISTS = { "enchants", "stats", "equip" }
+
+-- Removes entries that were shared: { { list = "enchants", key = key, entry = entry }, ... }.
+-- An entry found again later is added back, and goes into the next export.
+function ns.RemoveSharedUnknowns(shared)
+    local log = ns.UnknownsLog()
+    if not log then return end
+    for _, item in ipairs(shared) do
+        local list = log[item.list]
+        if list and list[item.key] == item.entry then list[item.key] = nil end
+    end
+end

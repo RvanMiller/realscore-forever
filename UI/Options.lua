@@ -15,6 +15,9 @@ local CHECKBOXES = {
     { key = "attuneSurvey", label = "Ask other players' Attune addon for their raid attunements" },
     { key = "debug", label = "Show debug messages in chat" },
     { key = "debugShare", label = "Show score sharing messages in chat (sent and received)" },
+    -- Consent to collect debug data (Systems/Telemetry.lua), with a button to share it.
+    { key = "telemetryConsent", label = "Collect anonymized debug data to help tune RealScore",
+      set = function(on) ns.SetTelemetryConsent(on) end, exportButton = true },
 }
 
 local panel = CreateFrame("Frame")
@@ -41,9 +44,20 @@ for _, option in ipairs(CHECKBOXES) do
     label:SetPoint("LEFT", checkbox, "RIGHT", 4, 1)
     label:SetText(L[option.label])
     checkbox:SetScript("OnClick", function(self)
+        if option.set then
+            option.set(self:GetChecked() and true or false) -- fires SETTINGS_CHANGED
+            return
+        end
         ns.db[option.key] = self:GetChecked() and true or false
         ns:Fire("SETTINGS_CHANGED")
     end)
+    if option.exportButton then
+        local button = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+        button:SetSize(110, 22)
+        button:SetPoint("LEFT", label, "RIGHT", 12, 0)
+        button:SetText(L["Share data..."])
+        button:SetScript("OnClick", function() ns.ShowExportWindow() end)
+    end
     checkboxes[option.key] = checkbox
     previous = checkbox
 end

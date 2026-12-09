@@ -21,6 +21,9 @@ local defaults = {
     debugShare = false,        -- log score sharing messages sent and received (Systems/Share.lua)
     logInspects = false,       -- save inspected players to RealScoreLog (Systems/Log.lua)
     logUnknowns = false,       -- save enchants and stats RealScore can't read to RealScoreUnknowns (Systems/Unknowns.lua)
+    -- No defaults (Systems/Telemetry.lua): telemetryConsent (nil until the
+    -- player answers the consent dialog), telemetryId (random, made when first
+    -- needed), telemetryReminded (time of the last reminder to share).
 }
 
 -- ------------------------------------------------------------

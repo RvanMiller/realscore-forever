@@ -26,8 +26,10 @@ Systems\Player.lua
 Systems\Share.lua
 Systems\Log.lua
 Systems\Unknowns.lua
+Systems\Telemetry.lua
 UI\CharacterSheet.lua
 UI\UnitTooltip.lua
 UI\ItemTooltip.lua
+UI\Telemetry.lua
 UI\Options.lua
 Commands.lua

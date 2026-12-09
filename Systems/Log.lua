@@ -22,6 +22,11 @@
 -- Item scores in snapshots include the enchant. Seeing a player again with the same
 -- gear and talents updates their latest snapshot (lastSeen, seen and the
 -- scores); a change in either adds a new snapshot.
+--
+-- Sharing (Systems/Telemetry.lua): an export carries the snapshots still in
+-- the log, with each player's key, GUID, name, surname and guild replaced by
+-- an anonymous ID from RealScoreLog.playerIds (key -> ID; never exported).
+-- Once the player confirms they sent it, those snapshots are removed.
 local _, ns = ...
 
 local SCHEMA = 1
@@ -74,6 +79,8 @@ end
 
 -- One player's gear, talents and scores from a ns:GetUnitScore result.
 -- Reads the unit too, so call right away, while its token still points at them.
+-- A new field is only shared once it is added to EXPORTED_FIELDS in
+-- Systems/Telemetry.lua (which leaves out anything that identifies a player).
 local function Snapshot(key, result, talentList)
     local unit, spec, scan, score, rank = result.unit, result.spec, result.scan, result.score, result.rank
     local now = time()
@@ -198,8 +205,8 @@ ns:On("OTHER_SCORED", function(key, result, talentList)
     if #log.snapshots >= MAX_SNAPSHOTS then
         if not warnedFull then
             warnedFull = true
-            ns:Print("|cffff8000The inspect log is full (" .. MAX_SNAPSHOTS .. " snapshots). Export it with"
-                .. " tools/inspect_log_to_sqlite.py, then /realscore log clear.|r")
+            ns:Print("|cffff8000The inspect log is full (" .. MAX_SNAPSHOTS .. " snapshots). Share it with"
+                .. " /realscore export, or export it with tools/inspect_log_to_sqlite.py, then /realscore log clear.|r")
         end
         return
     end
@@ -249,4 +256,62 @@ function ns.SetInspectLog(on)
         Log()
         wipe(ns.scoreCache)
     end
+end
+
+-- ------------------------------------------------------------
+-- For sharing (Systems/Telemetry.lua)
+-- ------------------------------------------------------------
+
+ns.INSPECT_LOG_SCHEMA = SCHEMA
+
+local ID_CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+-- An anonymous ID for a player key, the same each time while the log lasts,
+-- so one player's snapshots stay together across exports.
+function ns.InspectLogPlayerId(key)
+    local log = Log()
+    if not log then return nil end
+    log.playerIds = log.playerIds or {}
+    local id = log.playerIds[key]
+    if not id then
+        local chars = {}
+        for i = 1, 10 do
+            local n = math.random(1, #ID_CHARS)
+            chars[i] = ID_CHARS:sub(n, n)
+        end
+        id = table.concat(chars)
+        log.playerIds[key] = id
+    end
+    return id
+end
+
+-- The snapshots and items to share (the log's own tables, not copies), or
+-- nil if there is no log of this schema.
+function ns.InspectLogForExport()
+    local log = type(RealScoreLog) == "table" and RealScoreLog.schema == SCHEMA and RealScoreLog
+    if not log then return nil end
+    return log.snapshots, log.items
+end
+
+-- Removes snapshots that were shared, and the items no other snapshot wears.
+-- A snapshot replaced since (the player was seen again) stays, so its update
+-- goes into the next export.
+function ns.RemoveSharedSnapshots(shared)
+    local log = type(RealScoreLog) == "table" and RealScoreLog.schema == SCHEMA and RealScoreLog
+    if not log then return end
+    local remove = {}
+    for _, snapshot in ipairs(shared) do remove[snapshot] = true end
+    local kept, used = {}, {}
+    for _, snapshot in ipairs(log.snapshots) do
+        if not remove[snapshot] then
+            kept[#kept + 1] = snapshot
+            for _, item in ipairs(snapshot.gear) do used[item.item] = true end
+        end
+    end
+    log.snapshots = kept
+    for itemString in pairs(log.items) do
+        if not used[itemString] then log.items[itemString] = nil end
+    end
+    warnedFull = false
+    RebuildIndex()
 end
