@@ -2,7 +2,9 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-beta.5 (2026-12-09)
+
+To test: on a Hunter with Survival Tactics, `/realscore diag` should show no hit from it, and the hit cap milestone should count only gear and other talents.
 
 ### Fixed
 
