@@ -1,5 +1,6 @@
 -- RealScore: equipment scanning. Reads each equipped item's stats with
--- C_Item.GetItemStats and sums them. Item data may not be cached yet (e.g.
+-- C_Item.GetItemStats, adds its enchant's (read from the item's tooltip
+-- data), and sums them. Item data may not be cached yet (e.g.
 -- right after login); such items are requested from the server and reported
 -- as pending, and ns:ScanGearWhenReady waits for them.
 local _, ns = ...
@@ -54,6 +55,159 @@ function ns.GetItemStats(link)
     return stats
 end
 
+-- ------------------------------------------------------------
+-- Enchants. C_Item.GetItemStats leaves them out, so they are read from the
+-- item's tooltip data: the line of type ItemEnchantmentPermanent, e.g.
+-- "Enchanted: Strength +5" (WoW Forever puts the stat first). The tooltip is
+-- built from the item link, which carries the enchant, so this also works for
+-- other players' items after the inspect data is gone.
+-- ------------------------------------------------------------
+
+local GetTooltipHyperlinkFn = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+local ENCHANT_LINE_TYPE = Enum and Enum.TooltipDataLineType
+    and Enum.TooltipDataLineType.ItemEnchantmentPermanent or 15
+
+-- "Enchanted: %s" -> a pattern taking the "%s" part.
+local ENCHANTED_PATTERN = type(ENCHANTED_TOOLTIP_LINE) == "string"
+    and "^" .. ENCHANTED_TOOLTIP_LINE:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", "(.+)") .. "$"
+    or nil
+
+local ALL_STATS = {
+    "ITEM_MOD_STRENGTH_SHORT", "ITEM_MOD_AGILITY_SHORT", "ITEM_MOD_STAMINA_SHORT",
+    "ITEM_MOD_INTELLECT_SHORT", "ITEM_MOD_SPIRIT_SHORT",
+}
+local ALL_RESISTANCES = {
+    "RESISTANCE1_NAME", "RESISTANCE2_NAME", "RESISTANCE3_NAME",
+    "RESISTANCE4_NAME", "RESISTANCE5_NAME", "RESISTANCE6_NAME",
+}
+
+-- Enchant wording that isn't one of the game's stat labels (English).
+local ENCHANT_ALIASES = {
+    ["stats"] = ALL_STATS,
+    ["all stats"] = ALL_STATS,
+    ["all resistances"] = ALL_RESISTANCES,
+    ["spell damage and healing"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["healing and spell damage"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["spell power"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["spell damage"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
+    ["healing"] = { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["healing spells"] = { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["attack power"] = { "ITEM_MOD_ATTACK_POWER_SHORT" },
+    ["ranged attack power"] = { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
+    ["hit"] = { "ITEM_MOD_HIT_MELEE_RATING" },
+    ["crit"] = { "ITEM_MOD_CRIT_MELEE_RATING" },
+    ["critical strike"] = { "ITEM_MOD_CRIT_MELEE_RATING" },
+    ["haste"] = { "ITEM_MOD_HASTE_RATING" },
+    ["defense"] = { "ITEM_MOD_DEFENSE_SKILL_RATING" },
+    ["dodge"] = { "ITEM_MOD_DODGE_RATING" },
+    ["parry"] = { "ITEM_MOD_PARRY_RATING" },
+    ["block"] = { "ITEM_MOD_BLOCK_RATING" },
+    ["block value"] = { "ITEM_MOD_BLOCK_VALUE" },
+    ["armor"] = { "RESISTANCE0_NAME" },
+    ["health"] = { "ITEM_MOD_HEALTH_SHORT" },
+    ["hp"] = { "ITEM_MOD_HEALTH_SHORT" },
+    ["mana"] = { "ITEM_MOD_MANA_SHORT" },
+    ["mana regen"] = { "ITEM_MOD_MANA_REGENERATION_SHORT" },
+    ["mana every 5 sec"] = { "ITEM_MOD_MANA_REGENERATION_SHORT" },
+    ["mana per 5 sec"] = { "ITEM_MOD_MANA_REGENERATION_SHORT" },
+    ["mp5"] = { "ITEM_MOD_MANA_REGENERATION_SHORT" },
+}
+
+-- Stats in percent: items report them in tenths of a percent.
+local PERCENT_KEYS = {
+    ITEM_MOD_HIT_MELEE_RATING = true, ITEM_MOD_CRIT_MELEE_RATING = true, ITEM_MOD_HASTE_RATING = true,
+    ITEM_MOD_DODGE_RATING = true, ITEM_MOD_PARRY_RATING = true, ITEM_MOD_BLOCK_RATING = true,
+}
+
+-- Lowercased stat name -> game stat keys: the game's own (translated) labels
+-- first, the English aliases for whatever they don't cover. Built on first use.
+local statNames
+local function StatNames()
+    if statNames then return statNames end
+    statNames = {}
+    for name, keys in pairs(ENCHANT_ALIASES) do statNames[name] = keys end
+    for _, key in ipairs(ns.STAT_ORDER) do
+        local label = ns.StatLabel(key)
+        if label ~= key then statNames[label:lower()] = { key } end
+    end
+    return statNames
+end
+
+local function Trim(text)
+    return (text:gsub("^%s+", ""):gsub("[%s%.]+$", ""))
+end
+
+-- One "Strength +5" / "+5 Strength" / "+1% Hit" piece: adds its stats to
+-- `stats` and returns true, or returns false if it isn't understood.
+local function ParseEnchantPiece(piece, stats)
+    piece = Trim(piece)
+    local name, number = piece:match("^(.-)%s*%+(%d+%.?%d*)%%?$")
+    if not name then
+        number, name = piece:match("^%+?(%d+%.?%d*)%%?%s+(.+)$")
+    end
+    local value = tonumber(number)
+    local keys = name and StatNames()[Trim(name):lower()]
+    if not (value and keys) then return false end
+    for _, key in ipairs(keys) do
+        stats[key] = (stats[key] or 0) + (PERCENT_KEYS[key] and value * 10 or value)
+    end
+    return true
+end
+
+-- Raw stats of an enchant's text ("Strength +5", "+30 Spell Damage and
+-- Healing", "+5 Stamina, +5 Spirit"), or nil if any part isn't understood
+-- (named enchants such as "Crusader" have no stats to read).
+function ns.ParseEnchantText(text)
+    local stats = {}
+    if ParseEnchantPiece(text, stats) then return stats end
+    stats = {}
+    for piece in (text:gsub(" and ", ",") .. ","):gmatch("([^,]+),") do
+        if not ParseEnchantPiece(piece, stats) then return nil end
+    end
+    return next(stats) and stats or nil
+end
+
+-- The enchant ID in an item link, or nil if it has none.
+function ns.ItemEnchantID(link)
+    local id = tonumber(link:match("item:%-?%d+:(%d+)"))
+    return id and id > 0 and id or nil
+end
+
+-- [item string] = { text, stats } or false (no enchant), for this session.
+local enchantCache = {}
+
+-- An item's enchant: { text = "Strength +5", stats = { [gameKey] = value } or nil },
+-- or nil if the item has none (or its tooltip couldn't be read). stats is nil
+-- when the text isn't understood. The item must be loaded.
+function ns.GetItemEnchant(link)
+    local itemString = link:match("|H(item:[^|]+)|h") or link
+    local cached = enchantCache[itemString]
+    if cached ~= nil then return cached or nil end
+
+    local data = ns.Call(GetTooltipHyperlinkFn, link)
+    if type(data) ~= "table" or ns.IsSecret(data) or type(data.lines) ~= "table" then
+        return nil -- not readable now; don't remember that
+    end
+    local enchant = false
+    for _, line in ipairs(data.lines) do
+        local text = line.leftText
+        if ns.Num(line.type) == ENCHANT_LINE_TYPE and type(text) == "string" and not ns.IsSecret(text) then
+            text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+            text = ENCHANTED_PATTERN and text:match(ENCHANTED_PATTERN) or text
+            enchant = { text = text, stats = ns.ParseEnchantText(text) }
+            if not enchant.stats then
+                ns:Debug("Enchant not understood: \"" .. text .. "\" (enchant "
+                    .. tostring(ns.ItemEnchantID(link)) .. ")")
+            end
+            break
+        end
+    end
+    -- An enchant ID but no enchant line: the tooltip may be incomplete; try again later.
+    if not enchant and ns.ItemEnchantID(link) then return nil end
+    enchantCache[itemString] = enchant
+    return enchant or nil
+end
+
 local GetDetailedItemLevelFn = (C_Item and C_Item.GetDetailedItemLevelInfo) or GetDetailedItemLevelInfo
 
 -- An item's quality (4 = epic), item level and equip location
@@ -67,7 +221,9 @@ end
 
 -- Scans a unit's equipment once. Returns:
 --   { totals = { [statKey] = sum }, pending = n,
---     items = { {slot, label, link, stats, quality, itemLevel, equipLoc}, ... } }
+--     items = { {slot, label, link, stats, baseStats, enchant, quality, itemLevel, equipLoc}, ... } }
+-- stats: the item's stats with its enchant's; baseStats: without (what
+-- GetItemStats reports); enchant: ns.GetItemEnchant, or nil.
 -- An equipped item counts as pending until both its link and its data are
 -- available. Right after an inspect, GetInventoryItemID already knows what is
 -- worn, but GetInventoryItemLink can still return nil for some slots.
@@ -80,13 +236,21 @@ function ns:ScanGear(unit)
         local itemID = ns.Num(ns.Call(GetInventoryItemID, unit, slot.id))
 
         if link and ns.EnsureItemLoaded(link) then
-            local stats = ns.GetItemStats(link)
+            local baseStats = ns.GetItemStats(link)
+            local enchant = ns.GetItemEnchant(link)
+            ns.CheckItemForUnknowns(link) -- Systems/Unknowns.lua
+            local stats = {}
+            for key, value in pairs(baseStats) do stats[key] = value end
+            for key, value in pairs(enchant and enchant.stats or {}) do
+                stats[key] = (stats[key] or 0) + value
+            end
             for key, value in pairs(stats) do
                 result.totals[key] = (result.totals[key] or 0) + value
             end
             local quality, itemLevel, equipLoc = ns.ItemQualityLevel(link)
             result.items[#result.items + 1] = {
-                slot = slot.id, label = slot.label, link = link, stats = stats,
+                slot = slot.id, label = slot.label, link = link,
+                stats = stats, baseStats = baseStats, enchant = enchant,
                 quality = quality, itemLevel = itemLevel, equipLoc = equipLoc,
             }
         elseif link or itemID then

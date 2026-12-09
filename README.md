@@ -81,7 +81,8 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 **Scoring**
 
 - [ ] Check the spec scales against reference gear (pre-raid and raid best-in-slot sets per spec), and confirm Forever's item budget for healing and spell damage.
-- [ ] Count enchants. The game's item stats leave them out, so they need reading from the item's tooltip.
+- [x] Count enchants, read from the item's tooltip data.
+- [ ] Enchants with no numbers in their text (Crusader, Fiery Weapon, ...): a table of their stats by enchant ID.
 - [ ] Count item set bonuses.
 - [ ] Item tooltips: compare an off-hand when you wear a two-hander, and skip items your class can't use.
 - [ ] Read talents in game languages other than English.

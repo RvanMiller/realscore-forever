@@ -30,7 +30,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Data/Proficiency.lua` | `ns.CLASS_PROFICIENCIES[CLASS]`: the armor and weapon types each class can equip at any level; `ns.ClassCanEquip` |
 | `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
 | `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
-| `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats; waits for items that aren't cached yet |
+| `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats, plus each item's enchant read from its tooltip data; waits for items that aren't cached yet |
 | `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
 | `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
 | `Systems/Rank.lua` | Milestones (`ns.GearRank` in the code): milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
@@ -40,6 +40,7 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Systems/Player.lua` | Keeps `ns.playerResult` (your own score) up to date |
 | `Systems/Share.lua` | Sends and receives scores between RealScore users |
 | `Systems/Log.lua` | The inspect log (opt-in): saves inspected players' gear, talents and scores to `RealScoreLog` for tuning |
+| `Systems/Unknowns.lua` | The unknowns log (opt-in): saves enchants, stat keys and "Equip:" lines RealScore can't read to `RealScoreUnknowns` |
 | `UI/CharacterSheet.lua` | Score, stars and GearScore at the bottom-left of the character model, breakdown on hover |
 | `UI/UnitTooltip.lua` | Scores in player tooltips; inspects on mouseover |
 | `UI/ItemTooltip.lua` | An item's RealScore for your spec and the difference against what you wear; nothing for items your class can never equip |
@@ -103,6 +104,7 @@ Game events are handled by defining `ns:EVENT_NAME(...)`; `Core.lua`'s event fra
 | `weightOverrides[CLASS][tree][STAT]` | Your own stat weights, merged over `Data/Weights.lua` |
 | `milestoneTargets[CLASS][tree][id]` | Your own milestone targets, merged over `Data/Ranks.lua` |
 | `logInspects` | Whether the inspect log is on (`/realscore log on`) |
+| `logUnknowns` | Whether the unknowns log is on (`/realscore unknowns on`) |
 
 New settings need a default in `Core.lua`; missing keys are filled in at `ADDON_LOADED`.
 
@@ -123,10 +125,18 @@ An opt-in log for tuning weights and milestones from real players' gear (`/reals
 
 - While `logInspects` is on, `ns:GetUnitScore` also reads every learned talent (`ns:GetLearnedTalents`) before releasing the inspect, and fires `OTHER_SCORED` for results that go into the score cache (another player, all items loaded, no tree override). Your own character isn't logged.
 - Each snapshot holds who (GUID, name, realm, level, class, race, guild), where (zone), the spec, tree points and talents, the gear by slot as item strings with each item's RealScore, and what RealScore made of it: RealScore, GearScore, spec scale, stat amounts and points, the hit cap, talent hit and defense, talent weight changes, milestones and stars. It also notes the addon version and whether your own weights or targets were in use.
-- Items are stored once in `RealScoreLog.items` by item string (enchant and random suffix included), with the raw `GetItemStats` result, so snapshots can be rescored offline with other weights.
+- Items are stored once in `RealScoreLog.items` by item string (enchant and random suffix included), with the raw `GetItemStats` result and the enchant (its text and the stats read from it), so snapshots can be rescored offline with other weights.
 - Seeing a player again with the same gear and talents replaces their latest snapshot (keeping when it was first seen, counting `seen`); a change adds a new one. The log stops at 3000 snapshots (`MAX_SNAPSHOTS`) to keep the file a manageable size.
 - Turning it on empties the session's score cache, so players seen earlier are inspected again on hover.
 - `tools/inspect_log_to_sqlite.py` (not packaged) rebuilds an SQLite database from one or more saved variables files: `python tools/inspect_log_to_sqlite.py <RealScore.lua> -o realscore_log.db`. Its docstring lists the tables.
+
+## Unknowns log
+
+An opt-in log of what RealScore can't read yet, to fix many gaps at once (`/realscore unknowns on|off|clear`, `/realscore unknowns` for a summary in chat). It is the saved variable `RealScoreUnknowns`, in the same file as the inspect log.
+
+- While `logUnknowns` is on, `ns.CheckItemForUnknowns(link)` checks each item once per session: every item in a gear scan (yours and inspected players') and every piece of gear whose tooltip you see, also other classes' gear and with item scores hidden.
+- It saves three lists, each kept to 1000 entries: `enchants` (enchant text not understood, by enchant ID), `stats` (`GetItemStats` keys that `ns.StatName` doesn't map) and `equip` (each kind of "Equip:" line, numbers as `#`, with the stat keys that item reported, to find effects `GetItemStats` leaves out).
+- Each entry keeps the first item it was seen on (item string and name), how many items it was seen on, and when it was first and last seen.
 
 ## Sharing scores
 

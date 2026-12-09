@@ -27,6 +27,7 @@ Some API results can be "secret": `issecretvalue(value)` is true and the addon m
 ## Items and stats
 
 - `C_Item.GetItemStats(link)` works and returns locale-independent keys, including Classic "Equip:" stats such as `ITEM_MOD_SPELL_HEALING_DONE_SHORT`. It ignores enchants.
+- **Enchants are in the tooltip data**: `C_TooltipInfo.GetInventoryItem("player", slot)` returns `lines`, and the enchant is the line with `type` 15 (`Enum.TooltipDataLineType.ItemEnchantmentPermanent`), `leftText` "Enchanted: Strength +5". Forever writes the stat before the number. Confirmed on a neck enchant. For another player, `GetInventoryItem("target", slot)` returns nothing once the inspect data is cleared; RealScore uses `C_TooltipInfo.GetHyperlink(link)` instead, since the item link carries the enchant ID (`item:<itemID>:<enchantID>:...`).
 - **Percent stats come back in tenths of a percent**: gloves with "+1.5% hit" return 15. Confirmed.
 - Item data may not be cached yet: `C_Item.GetItemInfo` returns nothing until it is. Request it with `C_Item.RequestLoadItemDataByID` and try again.
 - After an inspect, `GetInventoryItemLink(unit, slot)` can return nil for a while even though `GetInventoryItemID` already has the item. Those items count as "still loading", not empty. Confirmed (a geared Protection Paladin first scored 65).

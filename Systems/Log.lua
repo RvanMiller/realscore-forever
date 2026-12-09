@@ -11,12 +11,15 @@
 -- RealScoreLog = {
 --   schema = 1,
 --   items = { [itemString] = { name, itemLevel, quality, equipLoc,
---                              stats = { [gameKey] = value } } },
+--                              stats = { [gameKey] = value },
+--                              enchant = { text, stats = { [gameKey] = value } } or nil } },
 --   snapshots = { snapshot, ... }   oldest first; see Snapshot()
 -- }
 -- Items are stored once, by item string (which includes the enchant and
--- random suffix), with the raw stats the game reports: enough to rescore a
--- snapshot with other weights offline. Seeing a player again with the same
+-- random suffix), with the raw stats the game reports (without the enchant)
+-- and the enchant's text and the stats read from it (empty if not
+-- understood): enough to rescore a snapshot with other weights offline.
+-- Item scores in snapshots include the enchant. Seeing a player again with the same
 -- gear and talents updates their latest snapshot (lastSeen, seen and the
 -- scores); a change in either adds a new snapshot.
 local _, ns = ...
@@ -160,10 +163,15 @@ local function StoreItems(log, scan)
         local itemString = ItemString(item.link)
         if not log.items[itemString] then
             local stats = {}
-            for gameKey, value in pairs(item.stats) do stats[gameKey] = value end
+            for gameKey, value in pairs(item.baseStats or item.stats) do stats[gameKey] = value end
+            local enchant
+            if item.enchant then
+                enchant = { text = item.enchant.text, stats = {} }
+                for gameKey, value in pairs(item.enchant.stats or {}) do enchant.stats[gameKey] = value end
+            end
             log.items[itemString] = {
                 name = item.link:match("|h%[(.-)%]|h"), itemLevel = item.itemLevel,
-                quality = item.quality, equipLoc = item.equipLoc, stats = stats,
+                quality = item.quality, equipLoc = item.equipLoc, stats = stats, enchant = enchant,
             }
         end
     end

@@ -7,6 +7,23 @@ local function PrintStatLines(stats, indent)
     end
 end
 
+-- An item's enchant as RealScore reads it (ns.GetItemEnchant): its ID, its
+-- text, and the stats that count, or that the text wasn't understood.
+local function PrintEnchant(link, indent)
+    local id = ns.ItemEnchantID(link)
+    local enchant = ns.GetItemEnchant(link)
+    if not enchant then
+        if id then print(indent .. "Enchant " .. id .. ": |cffff8000no enchant line in the tooltip data|r") end
+        return
+    end
+    local parts = {}
+    for _, key in ipairs(ns.SortedStatKeys(enchant.stats or {})) do
+        parts[#parts + 1] = ns.StatLabel(key) .. " " .. ns.FormatNumber(enchant.stats[key])
+    end
+    print(indent .. "Enchant " .. tostring(id or "?") .. ": \"" .. enchant.text .. "\" -> "
+        .. (#parts > 0 and table.concat(parts, ", ") or "|cffff8000not understood, not counted|r"))
+end
+
 local function PrintSpec()
     local spec = ns:GetPlayerSpec()
     if not spec.trees then
@@ -47,11 +64,12 @@ local function CmdStats(args)
         if showItems then
             for _, item in ipairs(result.items) do
                 print("  " .. item.label .. ": " .. item.link)
-                if next(item.stats) then
-                    PrintStatLines(item.stats, "      ")
+                if next(item.baseStats) then
+                    PrintStatLines(item.baseStats, "      ")
                 else
                     print("      (no stats)")
                 end
+                PrintEnchant(item.link, "      ")
             end
             ns:Print("Totals:")
         end
@@ -113,7 +131,7 @@ local function PartsText(entry)
     if parts.talents then terms[#terms + 1] = "talents " .. FormatNumber(parts.talents) .. percent end
     local text = table.concat(terms, " + ")
     if parts.game then
-        text = text .. "; the game says " .. FormatNumber(parts.game) .. percent .. " (counts enchants and buffs too)"
+        text = text .. "; the game says " .. FormatNumber(parts.game) .. percent .. " (counts buffs too)"
     end
     return text
 end
@@ -215,6 +233,9 @@ local function CmdScore(args)
 
         ns:Print(who .. ": RealScore |cffffd100" .. score.total .. "|r (" .. specName .. ", "
             .. #scan.items .. " items)")
+        if score.enchants ~= 0 then
+            print("  Items " .. score.base .. " + enchants |cff00ff00" .. score.enchants .. "|r")
+        end
         PrintRank(who, result)
         PrintGearScore()
         if showItems then
@@ -360,7 +381,8 @@ local function CmdDiag()
 end
 
 -- /realscore item <shift-click an item>: raw GetItemStats keys, for checking
--- which stats the client reports compared with the item's tooltip.
+-- which stats the client reports compared with the item's tooltip, and the
+-- enchant RealScore reads from the tooltip data.
 local function CmdItem(args)
     local itemString = args:match("|H(item:[^|]+)|h") or args:match("^(item:[%d:%-]+)")
     if not itemString then
@@ -378,6 +400,7 @@ local function CmdItem(args)
         for _, key in ipairs(ns.SortedStatKeys(stats)) do
             print("  " .. key .. " = " .. ns.FormatNumber(stats[key]) .. "  |cff999999(" .. ns.StatLabel(key) .. ")|r")
         end
+        PrintEnchant(itemString, "  ")
         return true
     end)
 end
@@ -693,6 +716,49 @@ local function CmdCap(args)
     ns:Print(milestone.label .. " for " .. label .. " set to " .. TargetText(milestone, number) .. ".")
 end
 
+-- /realscore unknowns [on|off|clear]: the unknowns log (Systems/Unknowns.lua).
+local function CmdUnknowns(args)
+    local word = args:lower()
+    if word == "on" or word == "off" then
+        ns.SetUnknownsLog(word == "on")
+        return ns:Print("Unknowns log " .. word .. "."
+            .. (word == "on" and " Your gear, inspected players' gear and items you hover are checked." or ""))
+    end
+    local log = ns.UnknownsLog()
+    if word == "clear" then
+        ns.ClearUnknownsLog()
+        return ns:Print("Unknowns log cleared. It is saved to disk at the next /reload or logout.")
+    end
+    if word ~= "" then
+        return ns:Print("Usage: /realscore unknowns [on|off|clear]")
+    end
+
+    ns:Print("Unknowns log " .. (ns.db.logUnknowns and "|cff00ff00on|r" or "off")
+        .. ": saves enchants and stats RealScore can't read, to RealScoreUnknowns.")
+    if not log then return print("  Nothing saved yet.") end
+    local function Sorted(list)
+        local keys = {}
+        for key in pairs(list) do keys[#keys + 1] = key end
+        table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+        return keys
+    end
+    local enchants, stats = Sorted(log.enchants), Sorted(log.stats)
+    print("  Enchants not understood: " .. #enchants)
+    for _, key in ipairs(enchants) do
+        local entry = log.enchants[key]
+        print("    " .. tostring(entry.enchantID or "?") .. ": \"" .. tostring(entry.text) .. "\" ("
+            .. entry.items .. " items, e.g. " .. tostring(entry.name) .. ")")
+    end
+    print("  Stat keys not recognized: " .. #stats)
+    for _, key in ipairs(stats) do
+        local entry = log.stats[key]
+        print("    " .. key .. " = " .. tostring(entry.value) .. " (" .. entry.items .. " items, e.g. "
+            .. tostring(entry.name) .. ")")
+    end
+    print("  Kinds of \"Equip:\" lines: " .. #Sorted(log.equip) .. " (listed in the saved file only)")
+    print("  At most " .. ns.UNKNOWNS_MAX_ENTRIES .. " of each. Saved to disk at /reload or logout.")
+end
+
 local function CmdOptions()
     ns.OpenOptions()
 end
@@ -716,6 +782,7 @@ local commands = {
     debug = CmdDebug,
     shared = CmdShared,
     log = CmdLog,
+    unknowns = CmdUnknowns,
     version = CmdVersion,
 }
 
@@ -738,6 +805,7 @@ local function PrintHelp()
     print("  /realscore debug share - toggle the score sharing log (messages sent and received)")
     print("  /realscore shared - scores sent and received this session")
     print("  /realscore log [on|off|clear] - save inspected players' gear and scores, for tuning")
+    print("  /realscore unknowns [on|off|clear] - save enchants and stats RealScore can't read")
     print("  /realscore version - show the addon version")
 end
 

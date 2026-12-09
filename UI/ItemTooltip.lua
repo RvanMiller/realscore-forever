@@ -5,6 +5,7 @@
 --   One-handers: compared with your main hand.
 --   Hit is worth what it adds to the rest of your gear: past your hit cap it
 --   counts less, so the difference is how much your RealScore would change.
+--   Enchants are left out on both sides: the items themselves are compared.
 --   Items your class can never equip (wrong armor or weapon type, or another
 --   class's "Classes:" item) get no lines. Items you are too low level for
 --   are still scored.
@@ -74,15 +75,18 @@ local function ReplacedItems(equipLoc, slots, link)
 end
 
 local function OnItemTooltip(tooltip)
-    if not ns.db or not ns.db.showItemTooltip then return end
-    local result = ns.playerResult
-    if not (result and result.weights) then return end
-
+    if not ns.db then return end
     local ok, _, link = pcall(tooltip.GetItem, tooltip)
     if not ok or type(link) ~= "string" or ns.IsSecret(link) then return end
     local _, _, _, equipLoc, _, itemClassID, itemSubclassID = ns.Call(GetItemInfoInstantFn, link)
     local slots = type(equipLoc) == "string" and not ns.IsSecret(equipLoc) and SLOTS_BY_EQUIP_LOC[equipLoc]
     if not slots then return end
+    -- Any gear, also other classes' and with item scores hidden (Systems/Unknowns.lua).
+    ns.CheckItemForUnknowns(link)
+
+    if not ns.db.showItemTooltip then return end
+    local result = ns.playerResult
+    if not (result and result.weights) then return end
     -- Nothing for items the class can never equip (Data/Proficiency.lua).
     local classToken = result.spec and result.spec.class
     if not ns.ClassCanEquip(classToken, ns.Num(itemClassID), ns.Num(itemSubclassID), equipLoc) then return end
@@ -94,7 +98,8 @@ local function OnItemTooltip(tooltip)
     local replacedItems, equipped = ReplacedItems(equipLoc, slots, link)
     -- Worth in your gear: hit past your hit cap counts less (Systems/Score.lua).
     local value, replaced = ns.ScoreItemSwap(result, rawStats, slots[1], replacedItems)
-    if equipped then value = equipped.realScore end -- its share of your score
+    -- Worn: its own worth in your gear, without its enchant like any other item.
+    if equipped then value = ns.ScoreItemSwap(result, rawStats, equipped.slot, { equipped }) end
 
     local valueText = tostring(math.floor(value + 0.5))
     if equipped then

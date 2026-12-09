@@ -1,8 +1,8 @@
 -- RealScore: the score itself. Converts each item's raw stats into RealScore
 -- stats (Data/Stats.lua), then sums stat x weight for the spec (Data/Weights.lua).
 --
--- Not counted yet: enchants (C_Item.GetItemStats ignores them) and item set
--- bonuses. See docs/SCORING.md.
+-- Enchants count (Systems/Gear.lua reads them from tooltip data); item set
+-- bonuses don't yet. See docs/SCORING.md.
 local _, ns = ...
 
 local DPS_BY_SLOT = { [16] = "MH_DPS", [17] = "OH_DPS", [18] = "RANGED_DPS" }
@@ -274,24 +274,32 @@ end
 -- What wearing an item in place of `replaced` (items from a scored scan,
 -- possibly none) does to a score result (ns:GetUnitScore). Hit is worth what
 -- it adds on top of the rest of the gear, so past the cap it counts less.
--- Returns the item's worth and the replaced items' worth, both unrounded:
--- their difference is how much the RealScore would change.
+-- Returns the item's worth and the replaced items' worth, both unrounded.
+-- Items are compared without enchants (an enchant usually doesn't move with
+-- the item): the replaced items count their base stats only, and rawStats
+-- should be the item's own (ns.GetItemStats). Without enchants on the
+-- replaced items, the difference is how much the RealScore would change.
 function ns.ScoreItemSwap(result, rawStats, slotID, replaced)
     local weights = result.weights
     local hit = result.score.hit or { amount = 0, points = 0, score = 0 } -- no cap: hit counts as any stat
     local cap = hit.cap
     local other, hitAmount, hitPoints = SplitItemPoints((WeighableStats(rawStats, slotID, weights)), weights, cap)
 
-    -- The gear's hit without the replaced items.
-    local restAmount, restPoints, replacedOther = hit.amount, hit.points, 0
+    -- The gear's hit without the replaced items (enchants included), and
+    -- the replaced items' own points without their enchants.
+    local restAmount, restPoints = hit.amount, hit.points
+    local baseOther, baseHitAmount, baseHitPoints = 0, 0, 0
     for _, item in ipairs(replaced) do
         restAmount = restAmount - item.hitAmount
         restPoints = restPoints - item.hitPoints
-        replacedOther = replacedOther + item.realScore - item.hitScore
+        local itemOther, itemHitAmount, itemHitPoints = SplitItemPoints(
+            (WeighableStats(item.baseStats or item.stats, item.slot, weights)), weights, cap)
+        baseOther = baseOther + itemOther
+        baseHitAmount, baseHitPoints = baseHitAmount + itemHitAmount, baseHitPoints + itemHitPoints
     end
     local rest = CappedHitPoints(cap, restAmount, restPoints)
     local value = other + CappedHitPoints(cap, restAmount + hitAmount, restPoints + hitPoints) - rest
-    local replacedValue = replacedOther + hit.score - rest
+    local replacedValue = baseOther + CappedHitPoints(cap, restAmount + baseHitAmount, restPoints + baseHitPoints) - rest
     return value, replacedValue
 end
 
@@ -306,6 +314,8 @@ end
 --   unmapped  : { [gameKey] = true } for stats RealScore does not recognize
 --   hit       : with a cap, { cap, amount, points, score }: the gear's capped
 --               hit amount, its points before and after the cap
+--   base      : the RealScore without enchants (rounded)
+--   enchants  : what enchants add: total - base
 function ns.ScoreGear(scan, weights, cap)
     local result = { total = 0, amounts = {}, points = {}, unmapped = {} }
     local hit = { cap = cap, amount = 0, points = 0 }
@@ -341,7 +351,27 @@ function ns.ScoreGear(scan, weights, cap)
     end
     result.total = math.floor(result.total + 0.5)
     result.hit = cap and hit or nil
+
+    -- The same gear without enchants. Their hit fills the cap like any other,
+    -- so what enchants add is the difference between the two totals.
+    local baseOther, baseHitAmount, baseHitPoints = 0, 0, 0
+    for _, item in ipairs(scan.items) do
+        local other, hitAmount, hitPoints = SplitItemPoints(
+            (WeighableStats(item.baseStats or item.stats, item.slot, weights)), weights, cap)
+        baseOther = baseOther + other
+        baseHitAmount, baseHitPoints = baseHitAmount + hitAmount, baseHitPoints + hitPoints
+    end
+    result.base = math.floor(baseOther + CappedHitPoints(cap, baseHitAmount, baseHitPoints) + 0.5)
+    result.enchants = result.total - result.base
     return result
+end
+
+-- A RealScore as text, with what enchants add when `details` is set and they
+-- add anything: "669 (631+38)", the enchants' part in green.
+function ns.RealScoreText(total, enchants, details)
+    if not (details and enchants and enchants ~= 0) then return tostring(total) end
+    local sign = enchants > 0 and "+" or "-"
+    return total .. " (" .. (total - enchants) .. sign .. "|cff00ff00" .. math.abs(enchants) .. "|r)"
 end
 
 -- ------------------------------------------------------------
@@ -372,7 +402,8 @@ function ns.UnitKey(unit)
 end
 
 -- The cached entry for a unit, or nil:
---   { realScore, gearScore, stars, rank, specName, class, tree, time, incomplete, nameKey }
+--   { realScore, enchantScore, gearScore, stars, rank, specName, class, tree, time, incomplete, nameKey }
+-- enchantScore: the part of realScore that enchants add.
 -- rank: the ns.GearRank result (Milestones), for the details in tooltips.
 -- nameKey: ns.UnitNameKey, to find the entry when attunements arrive later.
 -- class and tree give the role (ns.SpecRole), also when there is no rank.
@@ -393,6 +424,7 @@ local function CacheResult(key, result)
         and not (previous and previous.incomplete) or false
     ns.scoreCache[key] = {
         realScore = result.score and result.score.total or nil,
+        enchantScore = result.score and result.score.enchants or nil,
         gearScore = result.gearScore,
         stars = not incomplete and result.rank and result.rank.stars or nil,
         rank = not incomplete and result.rank or nil,

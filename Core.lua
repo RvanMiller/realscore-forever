@@ -20,6 +20,7 @@ local defaults = {
     debug = false,
     debugShare = false,        -- log score sharing messages sent and received (Systems/Share.lua)
     logInspects = false,       -- save inspected players to RealScoreLog (Systems/Log.lua)
+    logUnknowns = false,       -- save enchants and stats RealScore can't read to RealScoreUnknowns (Systems/Unknowns.lua)
 }
 
 -- ------------------------------------------------------------

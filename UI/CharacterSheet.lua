@@ -13,8 +13,8 @@ local function SpecName(spec)
     return (spec.name or (L["Tree"] .. " " .. spec.tree))
 end
 
--- Holding the details key lists every weighted stat (amount x weight =
--- points) and how each milestone amount adds up.
+-- Holding the details key shows what enchants add to the score, lists every
+-- weighted stat (amount x weight = points) and how each milestone amount adds up.
 local function ShowBreakdown(owner)
     local result = ns.playerResult
     if not result then return end
@@ -24,7 +24,8 @@ local function ShowBreakdown(owner)
 
     local score = result.score
     if score then
-        GameTooltip:AddDoubleLine(SpecName(result.spec) or "", score.total, 1, 1, 1, 1, 0.82, 0)
+        GameTooltip:AddDoubleLine(SpecName(result.spec) or "",
+            ns.RealScoreText(score.total, score.enchants, details), 1, 1, 1, 1, 0.82, 0)
         local names = {}
         for name in pairs(score.points) do names[#names + 1] = name end
         table.sort(names, function(a, b) return score.points[a] > score.points[b] end)

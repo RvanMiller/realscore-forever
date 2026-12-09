@@ -6,8 +6,8 @@
 -- can reach are shown (tanks have the most, healers the fewest for now).
 --
 -- Amounts are totals like the character sheet's: for yourself the game's own
--- number; for other players gear + what their talents add (enchants and
--- buffs can't be seen there). Stat targets can be changed per spec in game:
+-- number; for other players gear (with enchants) + what their talents add
+-- (their buffs can't be seen). Stat targets can be changed per spec in game:
 -- /realscore cap [1-3] <name> <value>.
 local _, ns = ...
 
@@ -130,7 +130,7 @@ ns.MILESTONES = {
         targets = { melee = true, ranged = true, caster = true, tank = true, healer = true },
         doneText = "attuned to every raid that needs it",
         missingText = "not attuned yet",
-        unknownText = "Known only for players with RealScore or the Attune addon.",
+        unknownText = "RealScore or Attune addon not found.",
         showMissing = true,
         usesAttunements = true, -- checked again when attunements arrive after the inspect
         -- context.attunements: { [id] = true/false }, nil when unknown

@@ -28,7 +28,8 @@ RealScore = Σ (stat amount × weight) × spec scale over all equipped items, ro
 - **Talents that convert stats** (`ns.TALENT_WEIGHTS` in `Data/Weights.lua`) raise a weight for whoever has learned them: the talent's share × the weight of the stat it gives is added to the stat it reads. Learned talents are found by their English name.
   - Mental Dexterity (Shaman, new in WoW Forever): attack power equal to 33 / 66 / 100% of Intellect. With 3 ranks an Enhancement Shaman's Intellect weight is 0.15 + 1 × 0.5 (AP) = 0.65. Confirmed (the talent is found by name in game).
   - `/realscore weights` and `/realscore score` show what talents added.
-- **Not counted:** enchants (`GetItemStats` ignores them), item set bonuses, base stats, other talents and buffs. RealScore rates gear, not character-sheet totals.
+- **Enchants** count, for everyone (yourself and inspected players). `GetItemStats` leaves them out, so `Systems/Gear.lua` reads the enchant line from the item's tooltip data (`C_TooltipInfo.GetHyperlink`, line type `ItemEnchantmentPermanent`), e.g. "Enchanted: Strength +5", and turns the text into stats. Named enchants without numbers (Crusader, Fiery Weapon) and wording it doesn't know count nothing; `/realscore item` and `/realscore stats items` show what was read. Holding the details key shows a RealScore as items + enchants ("669 (631+38)"); the enchants' part is the score minus the same gear scored without enchants, so it includes their effect on the hit cap.
+- **Not counted:** item set bonuses, base stats, other talents and buffs. RealScore rates gear, not character-sheet totals.
 - **Comparing:** scores are meant to compare across specs as well as within one: equal scores mean equally well geared for their spec (see Spec scale below), not equal damage or healing. If one spec in good gear still scores far behind, that is more likely the game's class balance than RealScore.
 
 The starting weights are rough Classic-era estimates and need tuning with real characters.
@@ -53,9 +54,10 @@ Weights are written in each spec's own units (its main stat = 1.0), but main sta
 An item's own RealScore for your current spec, and the difference against what you wear in that slot:
 
 - hit is worth what it adds to the rest of your gear, so past your hit cap it counts less, and the difference is how much your RealScore would change;
+- enchants are left out on both sides, so the items themselves are compared: a new unenchanted item isn't marked down for your current enchant;
 - rings and trinkets compare with the weaker of your two;
 - a two-hander compares with main hand + off hand;
-- "(equipped)" when it is the item you wear.
+- "(equipped)" when it is the item you wear, with its worth without its enchant.
 
 Not handled yet: an off-hand while you wear a two-hander, and items your class can't use still get a score.
 
@@ -67,7 +69,7 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
 - **Amounts are totals**, like the character sheet's:
   - Yourself: the game's own number (`GetHitModifier` / `GetSpellHitModifier`, the larger; `UnitDefense`), which includes talents, enchants and buffs. It's ignored if it comes out below what gear alone gives.
-  - Other players: base + gear + talents. Their enchants and buffs can't be seen.
+  - Other players: base + gear (with enchants) + talents. Their buffs can't be seen.
 - **Talents** (`Systems/Talents.lua`): each learned talent's description is read for hit ("chance to hit … by 1%", "resist your … spells") and defense ("Defense skill by 2"), using `C_Traits.GetTraitDescription(entry, rank)` and falling back to the spell description × rank. Any talent hit counts as plain hit, because hit is normalized in Forever. English descriptions only for now.
 - **Targets** can be changed per spec with `/realscore cap [1-3] <hit|defense> <value|reset>`.
 - Your own rank updates when gear or talents change, not when a buff comes or goes.

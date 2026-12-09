@@ -194,7 +194,7 @@ end
 -- How a milestone entry's amount adds up, for tooltips:
 -- "gear 6.6% + talents 2%", "base 300 + gear 120 + talents 10".
 -- For your own rank the amount is the game's total, which also counts
--- enchants and buffs: that difference is added as its own term.
+-- buffs: that difference is added as its own term (gear includes enchants).
 -- Milestones with showMissing list what is missing ("not attuned yet:
 -- Onyxia's Lair"), and say why an unknown amount is unknown.
 function ns.MilestoneBreakdown(entry)
@@ -222,7 +222,7 @@ function ns.MilestoneBreakdown(entry)
         local other = Round(parts.game - (parts.base + parts.gear + (parts.talents or 0)))
         if other > 0 then
             -- Without readable talents, the difference includes them too.
-            text = text .. " + " .. Term(parts.talents and "enchants, buffs" or "other", other)
+            text = text .. " + " .. Term(parts.talents and "buffs" or "other", other)
         elseif other < 0 then
             text = text .. " (" .. L["character sheet"] .. " " .. ns.FormatNumber(parts.game) .. percent .. ")"
         end

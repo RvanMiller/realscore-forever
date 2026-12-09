@@ -4,7 +4,7 @@
 ## Version: @project-version@
 ## X-License: MIT
 ## X-Curse-Project-ID: 1851789
-## SavedVariables: RealScoreDB, RealScoreLog
+## SavedVariables: RealScoreDB, RealScoreLog, RealScoreUnknowns
 # Interface 16001 = WoW Forever 1.60.1. Check after patches with: /dump (select(4, GetBuildInfo()))
 
 Core.lua
@@ -25,6 +25,7 @@ Systems\GearScore.lua
 Systems\Player.lua
 Systems\Share.lua
 Systems\Log.lua
+Systems\Unknowns.lua
 UI\CharacterSheet.lua
 UI\UnitTooltip.lua
 UI\ItemTooltip.lua

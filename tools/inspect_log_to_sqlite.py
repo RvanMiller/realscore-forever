@@ -13,7 +13,8 @@ is the source of truth. Several files (other accounts) are merged.
 
 Tables:
     items                   one row per item string (item + enchant + suffix)
-    item_stats              the raw stats the game reports for each item
+    item_stats              the raw stats the game reports for each item (no enchant)
+    item_enchant_stats      the stats RealScore read from each item's enchant
     snapshots               one row per player gear/talent state
     snapshot_gear           the items a snapshot wore, and each item's RealScore
     snapshot_talents        learned talents
@@ -174,9 +175,12 @@ def iso(timestamp):
 DDL = """
 CREATE TABLE items (
     item_string TEXT PRIMARY KEY, item_id INTEGER, enchant_id INTEGER, suffix_id INTEGER,
-    name TEXT, item_level REAL, quality INTEGER, equip_loc TEXT
+    name TEXT, item_level REAL, quality INTEGER, equip_loc TEXT, enchant_text TEXT
 );
 CREATE TABLE item_stats (
+    item_string TEXT REFERENCES items, stat TEXT, value REAL, PRIMARY KEY (item_string, stat)
+);
+CREATE TABLE item_enchant_stats (
     item_string TEXT REFERENCES items, stat TEXT, value REAL, PRIMARY KEY (item_string, stat)
 );
 CREATE TABLE snapshots (
@@ -234,14 +238,19 @@ def _bool(value):
 def insert_items(db, items):
     for item_string, item in items.items():
         fields = item_string.split(":")
+        enchant = item.get("enchant") or {}
         db.execute(
-            "INSERT OR IGNORE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR IGNORE INTO items VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (item_string, _int(fields[1]) if len(fields) > 1 else None,
              _int(fields[2]) if len(fields) > 2 else None,
              _int(fields[7]) if len(fields) > 7 else None,
-             item.get("name"), item.get("itemLevel"), item.get("quality"), item.get("equipLoc")))
+             item.get("name"), item.get("itemLevel"), item.get("quality"), item.get("equipLoc"),
+             enchant.get("text")))
         for stat, value in (item.get("stats") or {}).items():
             db.execute("INSERT OR IGNORE INTO item_stats VALUES (?, ?, ?)", (item_string, stat, value))
+        stats = enchant.get("stats")
+        for stat, value in (stats.items() if isinstance(stats, dict) else ()):
+            db.execute("INSERT OR IGNORE INTO item_enchant_stats VALUES (?, ?, ?)", (item_string, stat, value))
 
 
 def insert_snapshot(db, source, s, items):
