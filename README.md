@@ -4,12 +4,12 @@ A World of Warcraft: Forever addon that rates a character's gear by the stats th
 
 Item level can mislead: a lower-level item with the right stats for your spec is often better than a higher-level one with the wrong stats. RealScore weighs each stat for the spec and adds it up. It also shows **Milestones** (a star for each milestone reached, such as the hit cap or raid attunements) and, because traditional GearScore addons are popular, the classic **GearScore**, which can be turned off.
 
-> Status: beta (0.1.0-beta.3). Weights and some targets are starting estimates that still need tuning in game.
+> Status: beta (0.1.0-beta.4). Weights and some targets are starting estimates that still need tuning in game.
 
 ## Features
 
 - **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees, enchants included. Your spec is the talent tree with the most points.
-- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon.
+- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon, or wear the Drakefire Amulet.
 - **Traditional GearScore** (GearScoreLite formula).
 - **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
 - **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
