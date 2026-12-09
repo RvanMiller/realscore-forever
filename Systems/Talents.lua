@@ -97,6 +97,19 @@ local function HitPercents(sentence)
     return values
 end
 
+-- Abilities whose talents add hit for that ability only, not for attacks:
+-- that hit isn't on the character sheet and doesn't fill the hit cap.
+-- Survival Tactics (Hunter) gives hit to traps and Feign Death.
+local ABILITY_ONLY = { "trap", "feign death" }
+
+-- Whether a sentence's hit applies only to the abilities above.
+local function AbilityOnly(sentence)
+    for _, ability in ipairs(ABILITY_ONLY) do
+        if sentence:find(ability, 1, true) then return true end
+    end
+    return false
+end
+
 -- Bonuses one description gives: { HIT = n, DEF = n } (only those found).
 local function ParseDescription(text)
     local bonus = {}
@@ -105,7 +118,9 @@ local function ParseDescription(text)
     end
     -- Sentence by sentence (a period followed by a space; "1.5%" stays whole).
     for sentence in (text:lower() .. ". "):gmatch("(.-)[%.\n]%s") do
-        for _, value in ipairs(HitPercents(sentence)) do Add("HIT", value) end
+        if not AbilityOnly(sentence) then
+            for _, value in ipairs(HitPercents(sentence)) do Add("HIT", value) end
+        end
         Add("DEF", tonumber(sentence:match("defense skill by (%d+)") or sentence:match("defense by (%d+)")))
     end
     return bonus

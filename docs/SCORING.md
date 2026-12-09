@@ -70,7 +70,7 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 - **Amounts are totals**, like the character sheet's:
   - Yourself: the game's own number (`GetHitModifier` / `GetSpellHitModifier`, the larger; `UnitDefense`), which includes talents, enchants and buffs. It's ignored if it comes out below what gear alone gives.
   - Other players: base + gear (with enchants) + talents. Their buffs can't be seen.
-- **Talents** (`Systems/Talents.lua`): each learned talent's description is read for hit ("chance to hit … by 1%", "resist your … spells") and defense ("Defense skill by 2"), using `C_Traits.GetTraitDescription(entry, rank)` and falling back to the spell description × rank. Any talent hit counts as plain hit, because hit is normalized in Forever. English descriptions only for now.
+- **Talents** (`Systems/Talents.lua`): each learned talent's description is read for hit ("chance to hit … by 1%", "resist your … spells") and defense ("Defense skill by 2"), using `C_Traits.GetTraitDescription(entry, rank)` and falling back to the spell description × rank. Any talent hit counts as plain hit, because hit is normalized in Forever, except hit for specific abilities (sentences naming traps or Feign Death, as in Survival Tactics), which doesn't count. English descriptions only for now.
 - **Targets** can be changed per spec with `/realscore cap [1-3] <hit|defense> <value|reset>`.
 - Your own rank updates when gear or talents change, not when a buff comes or goes.
 

@@ -2,6 +2,12 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+### Fixed
+
+- Survival Tactics (Hunter) no longer counts toward the hit cap milestone. Its hit (5% / 10%) applies only to traps and Feign Death, not to attacks, but it was counted as hit for everything.
+
 ## 0.1.0-beta.4 (2026-12-09)
 
 To test: hover over or inspect a player who uses the Attune addon but not RealScore. Their Raid attunements milestone should fill in within a few seconds. `/rscore debug share` logs the survey and the answer.
