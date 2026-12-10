@@ -5,7 +5,6 @@ What's left and what's planned for RealScore, roughly in order. [docs/SCORING.md
 ## Tuning
 
 - [ ] Tune the stat weights on real characters across classes and specs. Most started as Classic-era estimates.
-- [ ] Confirm the tank crit-immunity target in Forever. It is 440 defense for now: 300 base at level 60, plus 140.
 - [ ] Confirm the stat keys for crit, defense, MP5, Expertise and ranged-only hit.
 - [ ] Check the spec scales against reference gear (pre-raid and raid best-in-slot sets per spec), and confirm Forever's item budget for healing and spell damage.
 
