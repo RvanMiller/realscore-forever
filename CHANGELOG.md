@@ -2,7 +2,7 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
-## Unreleased
+## 0.1.0-beta.9 (2026-12-10)
 
 To test: `/realscore rank target` on a tank with a defense enchant (bracers or neck) should count it in the Crit immunity milestone's gear part. `/realscore score target items` should list every enchant with its stats, and say which enchants hadn't loaded if any. On a healer, `/realscore rank` should show Healing readiness with a percent, and `/realscore diag healer` the model's numbers next to the game's: please send those for each healer class.
 
@@ -16,7 +16,7 @@ To test: `/realscore rank target` on a tank with a defense enchant (bracers or n
 - Enchants whose wording RealScore didn't know are now read: "Damage Spells", school damage ("Nature Damage +20"), and "rating" wordings such as "Defense Rating".
 - An enchant's hit, crit, defense, dodge, parry and block now add up with the same stats from items in `/realscore stats`, instead of showing as a separate line.
 
-## 0.1.0-beta.7 (2026-12-09)
+## 0.1.0-beta.8 (2026-12-09)
 
 To test: `/realscore weights` on a tank should show a scale of 0.69, on a healer 0.83 and on a caster 1.18, and on melee and ranged 1. A Feral Druid's tooltip score should rise noticeably, and a Combat Rogue's drop slightly.
 
