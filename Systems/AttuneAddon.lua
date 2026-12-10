@@ -1,6 +1,5 @@
 -- RealScore: other players' raid attunements from the Attune addon
--- (by CixiDelmont; a copy is kept in docs/sample_addons/Attune), for players
--- who use Attune but not RealScore.
+-- (by CixiDelmont), for players who use Attune but not RealScore.
 --
 -- Attune's messages (prefix "Attune_Channel", fields separated by "|"):
 --   "SILENTSURVEY"                   asks the receiver's Attune for its data;

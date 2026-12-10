@@ -58,8 +58,8 @@ Some API results can be "secret": `issecretvalue(value)` is true and the addon m
 - A very long string (megabytes) in a single-line `EditBox` with `SetMaxLetters(0)` can be copied whole with Ctrl+A, Ctrl+C; a multi-line box stalls on it (from QuestieTrace).
 - **Characters have a first name and a surname**: `UnitName(unit)` returns `"Lips", "Tinyheals"`, and the second result is the surname, not a realm (every "realm" in the inspect log is a different surname). Name keys, whisper targets and addon message senders use `"First Last"`, as the Attune addon does (`Attune_CharacterKey`); `"First-Last"` reads as a player on a realm named after the surname. Whispering `"First Last"` is unconfirmed in RealScore, but Attune relies on it.
 
-## Reference addon
+## Reference addons
 
-`docs/sample_addons/Attune` is the Attune addon for Forever (version 16001-51), whose messages RealScore reads for other players' raid attunements; `Attune.lua` (`CHAT_MSG_ADDON`, `Attune_SendRequestResults`, `Attune_SendPushInfo`) and `AttuneData.lua` (attunement and step IDs) are the useful parts.
+The Attune addon for Forever (version 16001-51), whose messages RealScore reads for other players' raid attunements; `Attune.lua` (`CHAT_MSG_ADDON`, `Attune_SendRequestResults`, `Attune_SendPushInfo`) and `AttuneData.lua` (attunement and step IDs) are the useful parts of it.
 
-`docs/sample_addons/ForeverDungeonJournal` is a popular, working Forever addon kept for reference (not part of this repository; the folder is in `.gitignore`). Useful files: `Systems/CharacterSnapshot.lua` (talents through `C_Traits`), `Systems/VersionCheck.lua` (addon messages), `Systems/OptionsPanel.lua` (settings page), `Systems/ItemCharges.lua` (tooltip post-calls).
+ForeverDungeonJournal is a popular, working Forever addon, and the best source for how this client's API behaves. Useful files: `Systems/CharacterSnapshot.lua` (talents through `C_Traits`), `Systems/VersionCheck.lua` (addon messages), `Systems/OptionsPanel.lua` (settings page), `Systems/ItemCharges.lua` (tooltip post-calls).

@@ -14,7 +14,7 @@ You need WoW Forever installed, git, and an editor. VS Code with a Lua language 
    ```
 
    Or from `cmd`: `mklink /J "<WoW Forever folder>\Interface\AddOns\RealScore" "D:\Dev\Projects\WowAddon\RealScore"`.
-3. Optional: put the reference addon ForeverDungeonJournal in `docs/sample_addons/`. It is ignored by git, and is the best source for how this client's API behaves.
+3. Optional: keep a copy of ForeverDungeonJournal, a working Forever addon, to read alongside. It is the best source for how this client's API behaves; [docs/CLIENT-NOTES.md](docs/CLIENT-NOTES.md#reference-addons) lists its useful files.
 
 ## Workflow
 

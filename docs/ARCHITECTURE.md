@@ -147,7 +147,7 @@ An opt-in log of what RealScore can't read yet, to fix many gaps at once (`/real
 
 ## Sharing debug data
 
-Players can share the two logs with the author, the way QuestieTrace does it for Questie (a copy is in `docs/sample_addons/QuestieTrace`, not in the repository). Addons can't use the network or write files, so the player copies an export string and pastes it somewhere by hand.
+Players can share the two logs with the author, the way QuestieTrace does it for Questie. Addons can't use the network or write files, so the player copies an export string and pastes it somewhere by hand.
 
 - **Consent.** A few seconds after the first login, `UI/Telemetry.lua` asks once, in its own dialog (not a `StaticPopup`, which can spread taint). Yes turns on both logs; no turns them off. The answer is `telemetryConsent`; the settings page checkbox and `/realscore telemetry on|off` change it. The logs' own commands still work on their own, for development.
 - **Export.** `/realscore export` (also the settings page button and the reminder's chat link) opens a window that builds the export string in a coroutine over several frames. The string is `!RealScore:1!` + base64(Deflate(CBOR(payload))) + `!End:RealScore:1!`, made with the game's `C_EncodingUtil` and a base64 encoder in Lua (no libraries). The text box is single-line on purpose: a multi-line box stalls on very long text. If the client lacks `C_EncodingUtil`, the window asks for the saved variables file instead.
@@ -166,7 +166,7 @@ Players can share the two logs with the author, the way QuestieTrace does it for
 
 ## Attunements from the Attune addon
 
-`Systems/AttuneAddon.lua` reads the Attune addon's messages (prefix `Attune_Channel`; a copy of Attune is in `docs/sample_addons/Attune`, not in the repository), for players who use Attune but not RealScore:
+`Systems/AttuneAddon.lua` reads the Attune addon's messages (prefix `Attune_Channel`), for players who use Attune but not RealScore:
 
 - After `ns:GetUnitScore` scores another player whose attunements are unknown, `ns.RequestAttuneSurvey` whispers them `SILENTSURVEY`, once per player per session, out of combat, same faction only, while `attuneSurvey` is on. Their Attune answers by itself with `<name>|TOON|...`, one `<name>|DONE|<attune>-<step>` per recorded step, and `<name>|OVER`. Nothing shows in their chat; their Attune's Logs tab notes the request.
 - Answers are only accepted from players RealScore surveyed. A survey answer is complete: an attunement it doesn't report is not done. Guild pushes (`<name>|SILENTDONE|<step>`, when someone completes a step) only mark that attunement done.
