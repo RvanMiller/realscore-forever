@@ -81,28 +81,54 @@ local ALL_RESISTANCES = {
     "RESISTANCE4_NAME", "RESISTANCE5_NAME", "RESISTANCE6_NAME",
 }
 
--- Enchant wording that isn't one of the game's stat labels (English).
+-- Enchant wording that isn't one of the game's stat labels (English). The
+-- keys are the ones items report (C_Item.GetItemStats), so an enchant's stats
+-- add up with the gear's under the same key.
+local SPELL_DAMAGE = "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT"
+local HEALING = "ITEM_MOD_SPELL_HEALING_DONE_SHORT"
+local HIT = "ITEM_MOD_HIT_RATING_SHORT"
+local CRIT = "ITEM_MOD_CRIT_RATING_SHORT"
+local HASTE = "ITEM_MOD_HASTE_RATING_SHORT"
+local DEFENSE = "ITEM_MOD_DEFENSE_SKILL_RATING_SHORT"
+local DODGE = "ITEM_MOD_DODGE_RATING_SHORT"
+local PARRY = "ITEM_MOD_PARRY_RATING_SHORT"
+local BLOCK = "ITEM_MOD_BLOCK_RATING_SHORT"
 local ENCHANT_ALIASES = {
     ["stats"] = ALL_STATS,
     ["all stats"] = ALL_STATS,
     ["all resistances"] = ALL_RESISTANCES,
-    ["spell damage and healing"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
-    ["healing and spell damage"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
-    ["spell power"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT", "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
-    ["spell damage"] = { "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
-    ["healing"] = { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
-    ["healing spells"] = { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    ["spell damage and healing"] = { SPELL_DAMAGE, HEALING },
+    ["healing and spell damage"] = { SPELL_DAMAGE, HEALING },
+    ["spell power"] = { SPELL_DAMAGE, HEALING },
+    ["spell damage"] = { SPELL_DAMAGE },
+    ["damage spells"] = { SPELL_DAMAGE }, -- "Healing Spells +16, Damage Spells +6"
+    ["healing"] = { HEALING },
+    ["healing spells"] = { HEALING },
+    ["arcane damage"] = { "ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT" },
+    ["fire damage"] = { "ITEM_MOD_FIRE_DAMAGE_DONE_SHORT" },
+    ["frost damage"] = { "ITEM_MOD_FROST_DAMAGE_DONE_SHORT" },
+    ["holy damage"] = { "ITEM_MOD_HOLY_DAMAGE_DONE_SHORT" },
+    ["nature damage"] = { "ITEM_MOD_NATURE_DAMAGE_DONE_SHORT" },
+    ["shadow damage"] = { "ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT" },
     ["attack power"] = { "ITEM_MOD_ATTACK_POWER_SHORT" },
     ["ranged attack power"] = { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
-    ["hit"] = { "ITEM_MOD_HIT_MELEE_RATING" },
-    ["crit"] = { "ITEM_MOD_CRIT_MELEE_RATING" },
-    ["critical strike"] = { "ITEM_MOD_CRIT_MELEE_RATING" },
-    ["haste"] = { "ITEM_MOD_HASTE_RATING" },
-    ["defense"] = { "ITEM_MOD_DEFENSE_SKILL_RATING" },
-    ["dodge"] = { "ITEM_MOD_DODGE_RATING" },
-    ["parry"] = { "ITEM_MOD_PARRY_RATING" },
-    ["block"] = { "ITEM_MOD_BLOCK_RATING" },
-    ["block value"] = { "ITEM_MOD_BLOCK_VALUE" },
+    ["hit"] = { HIT },
+    ["hit rating"] = { HIT },
+    ["crit"] = { CRIT },
+    ["critical strike"] = { CRIT },
+    ["crit rating"] = { CRIT },
+    ["critical strike rating"] = { CRIT },
+    ["haste"] = { HASTE },
+    ["defense"] = { DEFENSE },
+    ["defense rating"] = { DEFENSE },
+    ["defense skill"] = { DEFENSE },
+    ["dodge"] = { DODGE },
+    ["dodge rating"] = { DODGE },
+    ["parry"] = { PARRY },
+    ["parry rating"] = { PARRY },
+    ["block"] = { BLOCK },
+    ["block rating"] = { BLOCK },
+    ["block value"] = { "ITEM_MOD_BLOCK_VALUE_SHORT" },
     ["armor"] = { "RESISTANCE0_NAME" },
     ["health"] = { "ITEM_MOD_HEALTH_SHORT" },
     ["hp"] = { "ITEM_MOD_HEALTH_SHORT" },
@@ -115,8 +141,7 @@ local ENCHANT_ALIASES = {
 
 -- Stats in percent: items report them in tenths of a percent.
 local PERCENT_KEYS = {
-    ITEM_MOD_HIT_MELEE_RATING = true, ITEM_MOD_CRIT_MELEE_RATING = true, ITEM_MOD_HASTE_RATING = true,
-    ITEM_MOD_DODGE_RATING = true, ITEM_MOD_PARRY_RATING = true, ITEM_MOD_BLOCK_RATING = true,
+    [HIT] = true, [CRIT] = true, [HASTE] = true, [DODGE] = true, [PARRY] = true, [BLOCK] = true,
 }
 
 -- Lowercased stat name -> game stat keys: the game's own (translated) labels
@@ -220,16 +245,21 @@ function ns.ItemQualityLevel(link)
 end
 
 -- Scans a unit's equipment once. Returns:
---   { totals = { [statKey] = sum }, pending = n,
---     items = { {slot, label, link, stats, baseStats, enchant, quality, itemLevel, equipLoc}, ... } }
+--   { totals = { [statKey] = sum }, pending = n, enchantsPending = n,
+--     items = { {slot, label, link, stats, baseStats, enchant, enchantUnread,
+--                quality, itemLevel, equipLoc}, ... } }
 -- stats: the item's stats with its enchant's; baseStats: without (what
 -- GetItemStats reports); enchant: ns.GetItemEnchant, or nil.
 -- An equipped item counts as pending until both its link and its data are
 -- available. Right after an inspect, GetInventoryItemID already knows what is
 -- worn, but GetInventoryItemLink can still return nil for some slots.
+-- enchantsPending: items whose link has an enchant but whose tooltip data
+-- doesn't show it yet (enchantUnread). The enchant line often arrives a moment
+-- after the item: an inspect log had two in three enchants missing before
+-- ns:ScanGearWhenReady waited for them. Those items are scored without it.
 function ns:ScanGear(unit)
     unit = unit or "player"
-    local result = { totals = {}, items = {}, pending = 0 }
+    local result = { totals = {}, items = {}, pending = 0, enchantsPending = 0 }
     for _, slot in ipairs(ns.GEAR_SLOTS) do
         local link = ns.Call(GetInventoryItemLink, unit, slot.id)
         if type(link) ~= "string" or ns.IsSecret(link) then link = nil end
@@ -238,6 +268,8 @@ function ns:ScanGear(unit)
         if link and ns.EnsureItemLoaded(link) then
             local baseStats = ns.GetItemStats(link)
             local enchant = ns.GetItemEnchant(link)
+            local enchantUnread = not enchant and ns.ItemEnchantID(link) ~= nil
+            if enchantUnread then result.enchantsPending = result.enchantsPending + 1 end
             ns.CheckItemForUnknowns(link) -- Systems/Unknowns.lua
             local stats = {}
             for key, value in pairs(baseStats) do stats[key] = value end
@@ -250,7 +282,7 @@ function ns:ScanGear(unit)
             local quality, itemLevel, equipLoc = ns.ItemQualityLevel(link)
             result.items[#result.items + 1] = {
                 slot = slot.id, label = slot.label, link = link,
-                stats = stats, baseStats = baseStats, enchant = enchant,
+                stats = stats, baseStats = baseStats, enchant = enchant, enchantUnread = enchantUnread or nil,
                 quality = quality, itemLevel = itemLevel, equipLoc = equipLoc,
             }
         elseif link or itemID then
@@ -262,16 +294,17 @@ function ns:ScanGear(unit)
     return result
 end
 
--- Scans, waiting up to ~5 seconds for uncached items, then calls callback(result).
--- If some items never load, result.pending is still > 0. Checks often: after
--- an inspect, links and item data usually arrive within a fraction of a second.
+-- Scans, waiting up to ~5 seconds for uncached items and enchants, then calls
+-- callback(result). If some items never load, result.pending is still > 0;
+-- enchants, result.enchantsPending. Checks often: after an inspect, links and
+-- item data usually arrive within a fraction of a second.
 local SCAN_INTERVAL = 0.1
 local SCAN_TRIES = 50
 
 function ns:ScanGearWhenReady(unit, callback)
     ns.Retry(function(isLastTry)
         local result = ns:ScanGear(unit)
-        if result.pending == 0 or isLastTry then
+        if (result.pending == 0 and result.enchantsPending == 0) or isLastTry then
             callback(result)
             return true
         end

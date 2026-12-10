@@ -24,6 +24,18 @@ local function PrintEnchant(link, indent)
         .. (#parts > 0 and table.concat(parts, ", ") or "|cffff8000not understood, not counted|r"))
 end
 
+-- Warns about items whose enchant couldn't be read in time (ns:ScanGear), which
+-- were counted without it.
+local function PrintUnreadEnchants(scan)
+    if (scan.enchantsPending or 0) == 0 then return end
+    local links = {}
+    for _, item in ipairs(scan.items) do
+        if item.enchantUnread then links[#links + 1] = item.link end
+    end
+    ns:Print("|cffff8000Enchants not loaded yet, counted without them: " .. table.concat(links, " ")
+        .. ". Try again.|r")
+end
+
 local function PrintSpec()
     local spec = ns:GetPlayerSpec()
     if not spec.trees then
@@ -60,6 +72,7 @@ local function CmdStats(args)
             line = line .. " |cffff8000(" .. result.pending .. " not loaded yet; try again)|r"
         end
         ns:Print(line)
+        PrintUnreadEnchants(result)
 
         if showItems then
             for _, item in ipairs(result.items) do
@@ -215,6 +228,7 @@ local function CmdScore(args)
         if scan.pending > 0 then
             ns:Print("|cffff8000" .. scan.pending .. " items not loaded yet; the score may be low. Try again.|r")
         end
+        PrintUnreadEnchants(scan)
         if not spec.tree then
             if not spec.trees then
                 ns:Print(who .. ": talents could not be read. Add a tree number, e.g. /realscore score "
@@ -322,6 +336,7 @@ local function CmdRank(args)
         if result.scan.pending > 0 then
             ns:Print("|cffff8000" .. result.scan.pending .. " items not loaded yet; try again.|r")
         end
+        PrintUnreadEnchants(result.scan)
         PrintRank(who, result, true)
     end)
 end

@@ -20,9 +20,11 @@ local function Refresh()
         ns.playerResult = result
         ns:Fire("PLAYER_SCORE_UPDATED", result)
 
-        -- Right after login some item data (or talent text) may not have loaded yet.
+        -- Right after login some item data, enchants or talent text may not have loaded yet.
         local talentsLoading = result.talents and result.talents.unloaded > 0
-        if (result.scan.pending > 0 or talentsLoading) and pendingRetries < MAX_PENDING_RETRIES then
+        local scan = result.scan
+        if (scan.pending > 0 or scan.enchantsPending > 0 or talentsLoading)
+            and pendingRetries < MAX_PENDING_RETRIES then
             pendingRetries = pendingRetries + 1
             C_Timer.After(PENDING_RETRY, function() ns:RefreshPlayerScore() end)
         else

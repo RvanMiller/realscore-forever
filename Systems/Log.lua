@@ -168,7 +168,9 @@ end
 local function StoreItems(log, scan)
     for _, item in ipairs(scan.items) do
         local itemString = ItemString(item.link)
-        if not log.items[itemString] then
+        local stored = log.items[itemString]
+        -- Stored before its enchant could be read (older versions didn't wait): store it again.
+        if not stored or (item.enchant and not stored.enchant) then
             local stats = {}
             for gameKey, value in pairs(item.baseStats or item.stats) do stats[gameKey] = value end
             local enchant

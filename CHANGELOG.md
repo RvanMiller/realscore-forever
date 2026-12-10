@@ -2,6 +2,16 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## Unreleased
+
+To test: `/realscore rank target` on a tank with a defense enchant (bracers or neck) should count it in the Crit immunity milestone's gear part. `/realscore score target items` should list every enchant with its stats, and say which enchants hadn't loaded if any.
+
+### Fixed
+
+- Other players' enchants are counted again. An enchant often loads a moment after its item, and RealScore didn't wait for it, so about two in three enchants were missed: their stats (a defense enchant on a tank's bracers, for example) didn't count toward scores or milestones. RealScore now waits for them like it waits for items, and the score and rank commands say when one still couldn't be read.
+- Enchants whose wording RealScore didn't know are now read: "Damage Spells", school damage ("Nature Damage +20"), and "rating" wordings such as "Defense Rating".
+- An enchant's hit, crit, defense, dodge, parry and block now add up with the same stats from items in `/realscore stats`, instead of showing as a separate line.
+
 ## 0.1.0-beta.7 (2026-12-09)
 
 To test: `/realscore weights` on a tank should show a scale of 0.69, on a healer 0.83 and on a caster 1.18, and on melee and ranged 1. A Feral Druid's tooltip score should rise noticeably, and a Combat Rogue's drop slightly.

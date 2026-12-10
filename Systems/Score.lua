@@ -520,10 +520,12 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             scale = scale, score = score, gearScore = gearScore, rank = rank, talents = talents,
         }
         -- Missing items would make the scores wrong; missing talent text
-        -- mostly affects the stars, which CacheResult leaves out.
+        -- mostly affects the stars, which CacheResult leaves out. An enchant
+        -- still unread after the wait is cached anyway (not caching would
+        -- inspect them again on every hover), but kept out of the inspect log.
         if key and not treeOverride and scan.pending == 0 then
             CacheResult(key, result)
-            if talentList then ns:Fire("OTHER_SCORED", key, result, talentList) end
+            if talentList and scan.enchantsPending == 0 then ns:Fire("OTHER_SCORED", key, result, talentList) end
         end
         callback(result)
     end
