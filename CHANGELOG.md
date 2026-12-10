@@ -2,6 +2,15 @@
 
 All notable changes to RealScore. Versions follow [semantic versioning](https://semver.org).
 
+## 1.0.0 (2026-12-10)
+
+The first stable release. It has everything from the 0.1.0 betas below, and it is published as a release on CurseForge, so the CurseForge app finds and installs it without opting into betas. Weights keep being tuned from the debug data players share (`/rscore export`).
+
+### Changed
+
+- RealScore has a star icon in the AddOns list.
+- The README now has screenshots, and planned work has moved to [ROADMAP.md](https://github.com/RvanMiller/realscore-forever/blob/main/ROADMAP.md).
+
 ## 0.1.0-beta.9 (2026-12-10)
 
 To test: `/realscore rank target` on a tank with a defense enchant (bracers or neck) should count it in the Crit immunity milestone's gear part. `/realscore score target items` should list every enchant with its stats, and say which enchants hadn't loaded if any. On a healer, `/realscore rank` should show Healing readiness with a percent, and `/realscore diag healer` the model's numbers next to the game's: please send those for each healer class.

@@ -21,7 +21,7 @@ Nothing is uploaded by hand, and the version in game always matches the tag.
 | CurseForge project | `## X-Curse-Project-ID:` in the TOC. |
 | Release type | The tag: `v1.2.3-alpha.1` uploads as alpha, `v1.2.3-beta.1` as beta, and `v1.2.3` as release. |
 | Changelog | The whole of `CHANGELOG.md` (`manual-changelog` in `.pkgmeta`), shown on the CurseForge file page. |
-| Zip contents | The repository minus `docs/`, `tools/` and dot-files (`.github`, `.pkgmeta`, `.gitignore`, ...): the Lua files, the TOC, `LICENSE`, `README.md` and `CHANGELOG.md`, inside a `RealScore/` folder. |
+| Zip contents | The repository minus `docs/`, `tools/` and dot-files (`.github`, `.pkgmeta`, `.gitignore`, ...): the Lua files, the TOC, `LICENSE`, `README.md` and `CHANGELOG.md`, inside a `RealScore/` folder. `CONTRIBUTING.md` and `ROADMAP.md` are left out too. |
 
 ## Release channels
 
@@ -29,18 +29,19 @@ CurseForge has three release types. The CurseForge app installs only "release" f
 
 | Channel | Tag | For |
 |---|---|---|
-| Alpha | `v0.2.0-alpha.1` | Builds for your own testing on another machine. Optional. |
-| Beta | `v0.2.0-beta.1` | Guildmates and testers who opt in: new milestones, weight changes, anything that needs checking against more characters. |
-| Release | `v0.2.0` | Everyone. |
+| Alpha | `v1.1.0-alpha.1` | Builds for your own testing on another machine. Optional. |
+| Beta | `v1.1.0-beta.1` | Guildmates and testers who opt in: new milestones, weight changes, anything that needs checking against more characters. |
+| Release | `v1.1.0` | Everyone. |
 
-The plan for the first versions:
+RealScore went through betas `v0.1.0-beta.1` to `v0.1.0-beta.9`, then straight to **`v1.0.0`**, its first release-type file. Until then, the CurseForge app only installed RealScore for users who had opted into betas.
 
-1. **`v0.1.0-beta.1`** is the first upload. CurseForge reviews a new project together with its first file, and a beta is the right label while weights and the crit-immunity target are still estimates (see the status note in the README and the open questions in [SCORING.md](SCORING.md)).
-2. Further betas as feedback comes in.
-3. **`v0.1.0`** once your own and a few other characters score as expected.
-4. **`v1.0.0`** once the weights are tuned and the planned milestones are in.
+Version numbers follow [semantic versioning](https://semver.org). From 1.0.0:
 
-Version numbers follow [semantic versioning](https://semver.org). While the version is 0.x, a minor bump (0.2.0) is for new features or changed scoring, and a patch (0.1.1) is for fixes.
+- a patch (`1.0.1`) is for fixes;
+- a minor bump (`1.1.0`) is for new features, new milestones or retuned weights;
+- a major bump (`2.0.0`) is for changes that break something for existing users, such as saved settings that are reset, or score sharing that no longer works with older versions.
+
+New milestones and weight changes that need checking against more characters can go out as betas first (`v1.1.0-beta.1`).
 
 ## One-time setup
 
@@ -56,8 +57,8 @@ Version numbers follow [semantic versioning](https://semver.org). While the vers
 2. **CurseForge project.** Sign in at [authors.curseforge.com](https://authors.curseforge.com) and create a project:
    - Game: World of Warcraft. Name: RealScore.
    - Summary: one line, e.g. "Rates your gear by the stats that matter for your class and spec, not item level."
-   - Description: adapt the README's introduction, Features and Usage sections. CurseForge keeps its own copy; update it when features change.
-   - Category: the closest fit, plus any secondary ones the site offers.
+   - Description: paste the whole of `README.md`, with the description editor in Markdown mode. CurseForge keeps its own copy, so paste it again whenever the README changes (see [CONTRIBUTING.md](../CONTRIBUTING.md#readme-and-the-curseforge-description) for keeping the README CurseForge-friendly).
+   - Category: the closest fit (e.g. Combat or Tooltip), plus any secondary ones the site offers.
    - License: MIT.
    - A logo image. CurseForge asks for one, and it shows in search results and the app.
 
@@ -75,20 +76,20 @@ Version numbers follow [semantic versioning](https://semver.org). While the vers
 
 ## Release checklist
 
-1. **Interface number.** In game, `/dump (select(4, GetBuildInfo()))`. If it is no longer `16001`, update `## Interface:` in `RealScore.toc`, and the README's Requirements section.
-2. **Changelog.** In `CHANGELOG.md`, rename the "Unreleased" heading to the version and date, e.g. `## 0.1.0 (2026-12-10)`. A beta can go under the same heading, `## 0.1.0-beta.1 (2026-12-10)`, with a sentence on what to test.
+1. **Interface number.** In game, `/dump (select(4, GetBuildInfo()))`. If it is no longer `16001`, update `## Interface:` in `RealScore.toc`, and the README's Requirements section (then paste the README into the CurseForge description again).
+2. **Changelog.** In `CHANGELOG.md`, rename the "Unreleased" heading to the version and date, e.g. `## 1.1.0 (2026-12-10)`. A beta can go under the same heading, `## 1.1.0-beta.1 (2026-12-10)`, with a sentence on what to test.
 3. **Commit and push** `main`.
 4. **Test the build.** Run the workflow by hand (Actions → Release → Run workflow). When it finishes, download the `RealScore` artifact from the run's page; it contains the zip. Remove your development link from `Interface\AddOns`, extract the zip there, and log in:
    - RealScore is listed and enabled on the character select screen, not marked "Incompatible";
    - there are no Lua errors (`/console scriptErrors 1`);
    - the character sheet, a player tooltip and an item tooltip show scores.
 
-   Put the development link back afterwards (README → Development → Setup).
+   Put the development link back afterwards ([CONTRIBUTING.md](../CONTRIBUTING.md#setup) → Setup).
 5. **Tag and push the tag.** Use an annotated tag:
 
    ```
-   git tag -a v0.1.0 -m "RealScore 0.1.0"
-   git push origin v0.1.0
+   git tag -a v1.0.0 -m "RealScore 1.0.0"
+   git push origin v1.0.0
    ```
 
 6. **Check the result.**
@@ -102,11 +103,11 @@ Version numbers follow [semantic versioning](https://semver.org). While the vers
 - **The workflow failed before uploading.** Fix the cause, then delete the tag and push it again:
 
   ```
-  git tag -d v0.1.0
-  git push origin :refs/tags/v0.1.0
+  git tag -d v1.0.0
+  git push origin :refs/tags/v1.0.0
   ```
 
-- **A broken file was uploaded.** Don't move a tag that has already reached CurseForge. On CurseForge, archive the file (or delete it while it is still in moderation), fix the bug and release the next patch version (`v0.1.1`).
+- **A broken file was uploaded.** Don't move a tag that has already reached CurseForge. On CurseForge, archive the file (or delete it while it is still in moderation), fix the bug and release the next patch version (`v1.0.1`).
 - **CurseForge rejected the file.** The moderators' reason is on the file page. Fix it and upload a new version; a project stays live while it has at least one approved file.
 - **GitHub Actions is unavailable.** Build with "Run workflow" when it is back. As a last resort, download an earlier run's zip or build locally, and upload on the CurseForge website: choose game version 1.60.1 and paste the changelog entry. In a zip built without the packager, the version shows as `dev`.
 

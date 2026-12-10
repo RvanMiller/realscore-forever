@@ -9,3 +9,5 @@ manual-changelog:
 ignore:
   - docs
   - tools
+  - CONTRIBUTING.md
+  - ROADMAP.md
