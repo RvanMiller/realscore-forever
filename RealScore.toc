@@ -12,6 +12,7 @@ Localization.lua
 Data\Stats.lua
 Data\Weights.lua
 Data\Ranks.lua
+Data\Healing.lua
 Data\Proficiency.lua
 Systems\Spec.lua
 Systems\Talents.lua
@@ -19,6 +20,7 @@ Systems\Gear.lua
 Systems\Inspect.lua
 Systems\Score.lua
 Systems\Rank.lua
+Systems\Healing.lua
 Systems\Attunements.lua
 Systems\AttuneAddon.lua
 Systems\GearScore.lua

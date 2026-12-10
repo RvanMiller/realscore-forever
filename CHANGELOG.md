@@ -4,7 +4,11 @@ All notable changes to RealScore. Versions follow [semantic versioning](https://
 
 ## Unreleased
 
-To test: `/realscore rank target` on a tank with a defense enchant (bracers or neck) should count it in the Crit immunity milestone's gear part. `/realscore score target items` should list every enchant with its stats, and say which enchants hadn't loaded if any.
+To test: `/realscore rank target` on a tank with a defense enchant (bracers or neck) should count it in the Crit immunity milestone's gear part. `/realscore score target items` should list every enchant with its stats, and say which enchants hadn't loaded if any. On a healer, `/realscore rank` should show Healing readiness with a percent, and `/realscore diag healer` the model's numbers next to the game's: please send those for each healer class.
+
+### Added
+
+- Healing readiness, a new milestone for healers (experimental). It estimates how much your gear lets you heal over a 5-minute boss fight, counting healing power, Intellect, Spirit (with Meditation, Reflection, Mindfulness or Reverence) and MP5, and compares it with your class's best pre-raid gear. The star comes at 85%. Hold the details key to see the healing and how you compare with the raid gear known so far. Healers now have 2 stars. Feedback welcome: does it match who is ready to raid?
 
 ### Fixed
 

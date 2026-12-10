@@ -11,7 +11,7 @@ Files load in the order `RealScore.toc` lists them. Every file gets the shared n
 | Layer | Files | Role |
 |---|---|---|
 | Core | `Core.lua`, `Localization.lua` | Namespace, event dispatch, internal messages, saved-variable defaults, safe API helpers, `ns.L` text table |
-| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua`, `Data/Proficiency.lua` | Static tables: stat keys and labels, weights per class and tree, roles and milestones, armor and weapon types per class |
+| Data | `Data/Stats.lua`, `Data/Weights.lua`, `Data/Ranks.lua`, `Data/Healing.lua`, `Data/Proficiency.lua` | Static tables: stat keys and labels, weights per class and tree, roles and milestones, armor and weapon types per class |
 | Systems | `Systems/*.lua` | Reading the game (gear, talents, inspects) and calculating scores; no UI |
 | UI | `UI/*.lua` | Character sheet, tooltips, settings page |
 | Commands | `Commands.lua` | `/realscore` (`/rscore`) |
@@ -27,13 +27,15 @@ The Data files hold numbers that are expected to change with tuning; the Systems
 | `Data/Stats.lua` | Game stat keys → RealScore stat names (`STR`, `HIT`, `RANGED_HIT`, `SP`, …), display labels, which stats are percentages |
 | `Data/Weights.lua` | `ns.TREE_NAMES` and `ns.Weights[CLASS][tree][STAT]` for all 27 class/tree combinations |
 | `Data/Ranks.lua` | `ns.SPEC_ROLES[CLASS][tree]`, `ns.MILESTONES` (Milestones), `ns.ATTUNEMENTS` (raid attunement quests) |
+| `Data/Healing.lua` | The Healing readiness milestone's model numbers (`ns.HEALER_MODEL`, `ns.HEALER_CLASSES`, `ns.HEALER_TALENTS`) and reference sets (`ns.HEALER_REFERENCES`) |
 | `Data/Proficiency.lua` | `ns.CLASS_PROFICIENCIES[CLASS]`: the armor and weapon types each class can equip at any level; `ns.ClassCanEquip` |
 | `Systems/Spec.lua` | Talent trees and points from `C_Traits`; the spec is the tree with the most points. `ns:ForEachTalent` walks learned talents. Detects talent and dual-spec changes |
-| `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions |
+| `Systems/Talents.lua` | Hit and defense from learned talents, read from their descriptions; learned talents by name (talent weights, healer model) |
 | `Systems/Gear.lua` | Scans equipped items (slots 1–18 except shirt) and their stats, plus each item's enchant read from its tooltip data; waits for items that aren't cached yet |
 | `Systems/Inspect.lua` | One inspect at a time, timeouts, and stepping aside for the game's inspect window and other addons |
 | `Systems/Score.lua` | Item stats → RealScore stats, weights (defaults + user overrides), RealScore, the other-players cache, `ns:GetUnitScore` |
 | `Systems/Rank.lua` | Milestones (`ns.GearRank` in the code): milestone targets (defaults + user overrides), totals, stars; milestone lines for tooltips |
+| `Systems/Healing.lua` | The Healing readiness milestone: healing over a 5-minute fight from gear and talents, against the class's reference sets |
 | `Systems/Attunements.lua` | Your own raid attunements from completed quests; other players' (shared, from Attune, and proven by worn quest rewards, merged); encoding them for shared scores; turn-ins of attunement quests |
 | `Systems/AttuneAddon.lua` | Other players' raid attunements from the Attune addon: silent surveys, survey answers and guild pushes |
 | `Systems/GearScore.lua` | Traditional GearScore (item level based) |
@@ -133,7 +135,7 @@ An opt-in log for tuning weights and milestones from real players' gear (`/reals
 - Items are stored once in `RealScoreLog.items` by item string (enchant and random suffix included), with the raw `GetItemStats` result and the enchant (its text and the stats read from it), so snapshots can be rescored offline with other weights.
 - Seeing a player again with the same gear and talents replaces their latest snapshot (keeping when it was first seen, counting `seen`); a change adds a new one. The log stops at 3000 snapshots (`MAX_SNAPSHOTS`) to keep the file a manageable size.
 - Turning it on empties the session's score cache, so players seen earlier are inspected again on hover.
-- `tools/inspect_log_to_sqlite.py` (not packaged) rebuilds an SQLite database from one or more saved variables files: `python tools/inspect_log_to_sqlite.py <RealScore.lua> -o realscore_log.db`. Its docstring lists the tables.
+- `tools/inspect_log_to_sqlite.py` (not packaged) rebuilds an SQLite database from one or more saved variables files: `python tools/inspect_log_to_sqlite.py <RealScore.lua> -o realscore_log.db`. Its docstring lists the tables. `tools/healer_reference.py` picks the healer reference sets from that database (docs/SCORING.md).
 
 ## Unknowns log
 

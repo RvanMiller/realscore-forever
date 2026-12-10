@@ -3,7 +3,7 @@
 -- One star for each milestone the player reaches (hit cap, crit immunity,
 -- raid attunements, ...). Which milestones count depends on the spec's
 -- role, so roles have different numbers of stars: only milestones the role
--- can reach are shown (tanks have the most, healers the fewest for now).
+-- can reach are shown (tanks have the most for now).
 --
 -- Amounts are totals like the character sheet's: for yourself the game's own
 -- number; for other players gear (with enchants) + what their talents add
@@ -50,10 +50,13 @@ ns.ROLE_LABELS = {
 --                           includes enchants and buffs (optional)
 -- A milestone that isn't a stat total has check(scan, context) instead of
 -- stat, scale, talent, base and game (context: see ns.GearRank). It returns
--- amount, target and a list of what is still missing (English labels);
--- targets then only marks the roles with true. An amount of nil means it
--- can't be known for this player: the milestone shows "unknown", no star.
+-- amount, target, a list of what is still missing (English labels) or nil,
+-- and optionally an info table kept as entry.info; targets then only marks
+-- the roles with true. An amount of nil means it can't be known for this
+-- player: the milestone shows "unknown", no star.
 -- Such milestones also have (English, for /realscore rank details):
+--   breakdown(entry, detailed) : how the amount adds up (optional; in place
+--                 of the missing list)
 --   doneText    : said when nothing is missing
 --   missingText : said before the list of what is missing
 --   unknownText : why the amount can't be known (optional)
@@ -69,6 +72,8 @@ ns.ROLE_LABELS = {
 --   Crit immunity 440 defense: Classic's number at level 60 against level 63
 --     bosses (300 base + 140). Unconfirmed in Forever.
 --   Raid attunements: attuned to every raid in ns.ATTUNEMENTS (below).
+--   Healing readiness 85% of the pre-raid set: about the top half of the
+--     logged level-60 healers (December 2026). Experimental.
 
 -- Raid attunements, for the Raid attunements milestone. Each:
 --   id     : key in attunement tables ({ [id] = true/false })
@@ -131,6 +136,16 @@ ns.MILESTONES = {
             base = ns.Num(base)
             return base and (base + (ns.Num(bonus) or 0)) or nil
         end,
+    },
+    {
+        -- Experimental: healing over a 5-minute fight, as a percent of a
+        -- pre-raid best-in-slot set's (Data/Healing.lua, Systems/Healing.lua).
+        id = "HEALING_READY", label = "Healing readiness", suffix = "%",
+        targets = { healer = true },
+        unknownText = "No reference set for this class.",
+        check = function(scan, context) return ns.HealingReadiness(scan, context) end,
+        -- How the amount adds up (entry.info from check), for tooltips and /realscore rank.
+        breakdown = function(entry, detailed) return ns.HealingReadinessText(entry, detailed) end,
     },
     {
         id = "RAID_ATTUNES", label = "Raid attunements", suffix = " raids",

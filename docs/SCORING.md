@@ -74,7 +74,7 @@ Not handled yet: an off-hand while you wear a two-hander, and items your class c
 
 ## Milestones
 
-One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers 2, healers 1 for now). They show whether the gear has reached the caps that matter, and whether the character is attuned to the raids; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
+One star for each milestone reached. Only the milestones a role can reach are shown, so roles have different numbers of stars (tanks 3, damage dealers and healers 2 for now). They show whether the gear has reached the caps that matter (for healers, enough healing for a raid), and whether the character is attuned to the raids; RealScore itself also stops counting hit in full past the hit cap. The code calls it Gear Rank (`ns.GearRank`, `rank`).
 
 - **Role** per class and tree, in `ns.SPEC_ROLES`: melee, ranged, caster, tank or healer. Feral Combat counts as melee for now, because cat and bear share the tree.
 - **Milestones** in `ns.MILESTONES`. Each has a stat, a default target per role (roles without a target don't have that milestone), and how to add talents, base values and the game's own number.
@@ -90,6 +90,7 @@ One star for each milestone reached. Only the milestones a role can reach are sh
 | Hit cap | melee, ranged, tank | 8% hit | Confirmed (WoW Forever cap) |
 | Hit cap | caster | 17% hit | Confirmed (WoW Forever cap) |
 | Crit immunity | tank | 440 defense (300 base at level 60 + 140) | Classic's number against level 63 bosses; unconfirmed in Forever |
+| Healing readiness | healer | 85% of the class's pre-raid best-in-slot healing over a 5-minute fight | Experimental (below) |
 | Raid attunements | all | Attuned to every raid in `ns.ATTUNEMENTS` (Onyxia's Lair for now) | Fixed target |
 
 Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of Tidal Focus (Restoration, 1% hit per rank) has 8.6% on the character sheet.
@@ -104,12 +105,49 @@ Confirmed example: an Enhancement Shaman with 6.6% hit from gear and 2 ranks of 
   - For anyone else the milestone is "unknown": it gives no star, but still counts toward the role's number of stars.
 - Adding a raid: add an entry with a new `flag` (2, 4, 8, ...) to `ns.ATTUNEMENTS`, with its quest IDs and Attune's step keys for it (`AttuneData.lua` in Attune: the "Turn In" step of the final quest and the "End" step). Never change or reuse a flag: other RealScore versions read them. A version that doesn't know a raid yet sends it as unknown, not as missing.
 
-Healers have only the raid attunements milestone so far.
+### Healing readiness (experimental)
+
+A star when a healer's gear lets them heal at least 85% as much over a 5-minute boss fight as their class's best pre-raid gear. It is new and may change with feedback: does it match who is ready to raid?
+
+**The model** (`Data/Healing.lua`, `Systems/Healing.lua`):
+
+```
+mana    = (mana without gear + 15 x Intellect) + (MP5 + Spirit regen while casting) x 60 + 5,700 (consumables)
+casts   = min(300 s / cast time, mana / spell cost)
+healing = casts x (spell's heal + coefficient x healing power)
+```
+
+- **Spirit:** WoW Forever's out-of-combat regen is 0.625 x Spirit + 31.25 MP5. While casting, only a talent keeps part of it: Meditation (Priest) 50%, Reflection (Druid) 50%, Mindfulness (Shaman) 50%, Reverence (Paladin) 30%. Also counted: Mental Strength (+10% mana), Divine Intellect (+10% Intellect), Living Spirit (+15% Spirit), Spiritual Guidance (25% of Spirit as healing power).
+- **The spell:** a mana-efficient rank of each class's main raid heal: Greater Heal rank 1, Healing Touch rank 7, Chain Heal rank 1 (three targets), Flash of Light rank 6. Over 5 minutes every healer runs out of mana before time, so the spell's cost and cast time cancel out of the percent; what matters is its base heal against its coefficient.
+- **Consumables:** two Major Mana Potions and a Dark Rune (5,700 mana).
+- What a point of each stat is worth at the pre-raid set, healing power = 1:
+
+  | Class | Intellect | Spirit | MP5 |
+  |---|---|---|---|
+  | Priest | 1.50 | 1.96 | 5.46 |
+  | Druid | 1.31 | 1.88 | 5.22 |
+  | Shaman | 1.01 | 1.26 | 4.04 |
+  | Paladin | 1.50 | 1.02 | 5.45 |
+
+  These value mana more than RealScore's healer weights do: RealScore rates gear for a spec in general, this milestone asks whether the mana lasts a boss fight.
+
+**Gear** counts the items' own stats, without enchants, the same as the reference sets. An item's healing is the larger of its healing and spell damage, as in RealScore.
+
+**Talents** are the player's own, read by English name. When none can be read (or none are found, as in other languages), the class's usual ones are assumed (the tooltip says so): every logged healer had them.
+
+**Reference sets** (`ns.HEALER_REFERENCES`), one per healer class (Discipline and Holy Priests share one), picked by `tools/healer_reference.py` from the inspect logs:
+
+- **Pre-raid:** the best set from everything timesaver.gg, MythicSim and ConquestCapped recommend for the class (December 2026), scored with the same model. Recommended items with no stats in the logs yet are left out, mostly Forever's new crafted sets (Pauldrons of Conviction, Grovekeeper, Elderwild, Dawnbringer, ...). The tool lists them; rerun it as logs fill in, and the sets will get stronger.
+- **Raid:** the same plus the Barrow Deeps, Hyjal Summit and Onyxia's Lair items known so far (datamined loot lists; Forever shows raid items only once someone loots them). Raid gear trades healing for Intellect and Spirit, so the raid sets are only 5-12% above the pre-raid sets for now. Shown in the details, not used for the star.
+- **The target, 85%:** 28 of the 50 logged level-60 healers reach it (median 87%, December 2026).
+
+**Shown:** progress as "87.3% / 85%"; with the details key, the healing over the fight, the pre-raid set's, and the percent of the raid set. `/realscore rank` details add the gear totals and the fight's mana. `/realscore diag healer` prints the model's numbers for your character next to the game's (mana, regen while casting, healing power, the spell's cost, cast time and description), to confirm the starting values.
+
+**Refitting:** build the database (`tools/inspect_log_to_sqlite.py`), then `python tools/healer_reference.py realscore_log.db` prints the new `ns.HEALER_REFERENCES` and how the logged healers compare with the sets (`--players` lists them). Add items to its candidate lists as guides change.
 
 ### Ideas for the next milestones
 
 - Casters: spell damage thresholds after the hit cap
-- Healers: healing and MP5 thresholds
 - Melee and tanks: Expertise cap, once its unit is known
 - Tanks: an effective-health threshold (stamina and armor)
 - Everyone: best-in-slot milestones. A star when the gear's RealScore is within reach of the spec's pre-raid best-in-slot set (e.g. 90% of it), and another for its raid best-in-slot set. Needs a reference item list per spec, scored the same way, which also serves to check the spec scales.
@@ -137,3 +175,4 @@ If WoW Forever rescaled item levels, its GearScore range will differ from other 
 - Whether scores look sensible across characters and specs (weight calibration and spec scales).
 - Whether the role scales fitted from the first export hold up with more players' exports, and for the specs with few players so far (Destruction Warlock, Fire Mage, Assassination Rogue).
 - Whether Forever rescaled item levels (GearScore range).
+- The Healing readiness model's starting values (`/realscore diag healer`): the spells' heal, base mana and base Spirit, and the Spirit regen formula and talents (from a player's forum post).

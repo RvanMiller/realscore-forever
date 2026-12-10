@@ -9,7 +9,7 @@ Item level can mislead: a lower-level item with the right stats for your spec is
 ## Features
 
 - **RealScore** for your own gear, from per-spec stat weights for all 9 classes and their 27 talent trees, enchants included. Your spec is the talent tree with the most points.
-- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon, or wear the Drakefire Amulet.
+- **Milestones**: one star for each milestone reached. Only milestones your role can reach are shown, so roles have different numbers of stars. So far: hit cap (8% melee and ranged, 17% spells) for damage dealers and tanks, crit immunity (defense) for tanks, healing readiness for healers (experimental: enough healing power, Intellect, Spirit and MP5 to heal through a 5-minute boss fight, compared with the best pre-raid gear), and raid attunements (Onyxia's Lair for now) for everyone. Other players' attunements are only known when they use RealScore or the Attune addon, or wear the Drakefire Amulet.
 - **Traditional GearScore** (GearScoreLite formula).
 - **Character sheet**: score, stars and GearScore at the bottom-left of the character model; hover for a breakdown.
 - **Player tooltips**: other players' scores, from inspecting them on mouseover or from what their RealScore shares.
@@ -60,6 +60,7 @@ Open your character sheet to see your scores, and hover over other players to se
 | `/rscore telemetry [on\|off]` | Collect debug data to help tune RealScore (both logs above), and how much is ready to share. Asked once at first login |
 | `/rscore export` | Open the window with the collected debug data to copy and share, anonymized |
 | `/rscore diag` | Raw hit, defense and talent values, for checking Milestones |
+| `/rscore diag healer` | The healing readiness model's numbers next to the game's, for checking them |
 | `/rscore version` | The addon version |
 
 ## Roadmap
@@ -75,7 +76,8 @@ Roughly in order. [docs/SCORING.md](docs/SCORING.md) has the details and the ope
 
 **Milestones**
 
-- [ ] Healers: healing power and MP5 thresholds, so healers get more than the raid attunements star.
+- [x] Healers: healing readiness, healing over a boss fight against the best pre-raid gear (experimental).
+- [ ] Healing readiness: confirm the model's spell and mana numbers in game, and add the crafted pre-raid items once their stats are in the logs.
 - [ ] Casters: spell damage thresholds after the hit cap.
 - [ ] Melee and tanks: the Expertise cap, once Forever's Expertise unit is known.
 - [ ] Tanks: an effective-health threshold (stamina and armor).

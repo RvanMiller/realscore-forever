@@ -498,6 +498,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
         end
         local spec = ns:GetUnitSpec(unit) -- needs the inspect data too
         local learned = ns:GetWeightTalents(unit, spec.class) -- this too
+        local healerTalents = ns:GetHealerTalents(unit, spec.class) -- and this
         -- Every learned talent, only for the inspect log (Systems/Log.lua).
         local talentList = not isPlayer and ns.db.logInspects and ns:GetLearnedTalents(unit) or nil
         if not isPlayer then ns:DoneInspecting() end
@@ -512,6 +513,7 @@ function ns:GetUnitScore(unit, treeOverride, callback)
             talents = talents, isPlayer = isPlayer, level = level and level > 0 and level or nil,
             -- Others' quests can't be read: only what their RealScore or Attune addon shared.
             attunements = isPlayer and ns.GetPlayerAttunements() or ns.GetOtherAttunements(unit),
+            healerTalents = healerTalents,
         })
         -- Still unknown: ask their Attune addon, if they have it (once per session).
         if not isPlayer and not ns.GetOtherAttunements(unit) then ns.RequestAttuneSurvey(unit) end

@@ -132,6 +132,7 @@ local FormatNumber = ns.FormatNumber
 local function PartsText(entry)
     local milestone = entry.milestone
     if entry.unknown then return "can't be seen. " .. (milestone.unknownText or "") end
+    if milestone.breakdown then return milestone.breakdown(entry, true) or "" end
     if entry.missing then
         if #entry.missing == 0 then return milestone.doneText end
         return milestone.missingText .. ": " .. table.concat(entry.missing, ", ")
@@ -341,9 +342,74 @@ local function CmdRank(args)
     end)
 end
 
+-- /realscore diag healer: the Healing readiness model's numbers for your
+-- character next to the game's own, to confirm Data/Healing.lua.
+local function CmdDiagHealer()
+    local _, class = ns.Call(UnitClass, "player")
+    local constants = class and ns.HEALER_CLASSES[class]
+    if not constants then
+        return ns:Print("Healing readiness has no model for your class.")
+    end
+    local function Number(value)
+        value = ns.Num(value)
+        return value and FormatNumber(math.floor(value * 10 + 0.5) / 10) or "?"
+    end
+    ns:ScanGearWhenReady("player", function(scan)
+        local learned = ns:GetHealerTalents("player", class)
+        local talents = learned and next(learned) and learned or ns.HEALER_TYPICAL_TALENTS[class]
+        local gear = ns.HealerGearTotals(scan)
+        local healing, d = ns.HealerFightHealing(class, talents, gear)
+        ns:Print("Diagnostics (Healing readiness model, " .. class .. "):")
+        print("  Gear without enchants: healing " .. gear.HEAL .. ", Intellect " .. gear.INT .. ", Spirit " .. gear.SPI
+            .. ", MP5 " .. gear.MP5)
+        local names = {}
+        for name, rank in pairs(talents) do names[#names + 1] = name .. " " .. rank end
+        table.sort(names)
+        print("  Talents used: " .. (#names > 0 and table.concat(names, ", ") or "none")
+            .. ((learned and next(learned)) and "" or " |cffff8000(not found: the usual ones assumed)|r"))
+
+        -- Mana and Spirit without gear: the game's base stats (UnitStat's first result).
+        local baseInt = ns.Call(UnitStat, "player", 4)
+        local baseSpirit = ns.Call(UnitStat, "player", 5)
+        print("  Base Spirit: model " .. constants.spirit .. ", game " .. Number(baseSpirit)
+            .. "; base Intellect (game) " .. Number(baseInt))
+        print("  Maximum mana: model " .. Number(d.pool) .. " (" .. constants.mana .. " without gear), game "
+            .. Number(ns.Call(UnitPowerMax, "player", 0)) .. " (also counts enchants and buffs)")
+        local _, casting = ns.Call(GetManaRegen)
+        print("  Regen while casting: model " .. Number(d.regen) .. " MP5, game "
+            .. (ns.Num(casting) and Number(casting * 5) or "?") .. " MP5 (GetManaRegen x 5; also counts buffs)")
+        print("  Healing power: model " .. Number(d.power) .. ", game " .. Number(ns.Call(GetSpellBonusHealing)))
+
+        -- The spell the model casts, as the game describes that rank.
+        local spell = constants.spell
+        local cast, cost
+        local info = ns.Call(C_Spell and C_Spell.GetSpellInfo, spell.spellID)
+        if type(info) == "table" then
+            cast = ns.Num(info.castTime)
+        else
+            cast = ns.Num(select(4, ns.Call(GetSpellInfo, spell.spellID)))
+        end
+        local costs = ns.Call(C_Spell and C_Spell.GetSpellPowerCost, spell.spellID) or ns.Call(GetSpellPowerCost, spell.spellID)
+        if type(costs) == "table" and type(costs[1]) == "table" then cost = ns.Num(costs[1].cost) end
+        local text = ns.Call(C_Spell and C_Spell.GetSpellDescription, spell.spellID)
+            or ns.Call(GetSpellDescription, spell.spellID)
+        if type(text) ~= "string" or ns.IsSecret(text) or text == "" then
+            ns.Call(C_Spell and C_Spell.RequestLoadSpellData, spell.spellID)
+            text = "not loaded yet, try again"
+        end
+        print("  Spell: " .. spell.name .. " (spell " .. spell.spellID .. "): model heals " .. spell.heal .. " + "
+            .. spell.coefficient .. " x healing power, " .. spell.cost .. " mana, " .. spell.cast .. " s")
+        print("      game: " .. (cost and (Number(cost) .. " mana") or "cost ?") .. ", "
+            .. (cast and (Number(cast / 1000) .. " s") or "cast ?") .. " (without talents); " .. text)
+        print(string.format("  Model: %.1f casts of %d healing in 5 min = %.1fk healing", d.casts, math.floor(d.perCast + 0.5), healing / 1000))
+    end)
+end
+
 -- /realscore diag: raw hit numbers from the game and every talent that
 -- mentions hit or defense, for checking how milestones add them up.
-local function CmdDiag()
+-- /realscore diag healer: the Healing readiness model instead.
+local function CmdDiag(args)
+    if (args or ""):lower() == "healer" then return CmdDiagHealer() end
     local function Raw(fn, ...)
         if type(fn) ~= "function" then return "missing" end
         local ok, value = pcall(fn, ...)
@@ -846,6 +912,7 @@ local function PrintHelp()
     print("  /realscore weight [1-3] <STAT> <value|reset> - set your own weight")
     print("  /realscore rank [target] [1-3] - milestone stars and progress (hit cap, ...)")
     print("  /realscore cap [1-3] <hit|defense> <value|reset> - change a milestone target")
+    print("  /realscore diag [healer] - game numbers for checking hit and defense (or the healer model)")
     print("  /realscore options - open the settings page")
     print("  /realscore debug - toggle debug output")
     print("  /realscore debug share - toggle the score sharing log (messages sent and received)")

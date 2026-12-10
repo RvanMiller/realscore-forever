@@ -104,7 +104,7 @@ end
 
 -- Fills in amount, target, missing, unknown and done for a check() milestone entry.
 local function CheckMilestone(entry, scan, context)
-    entry.amount, entry.target, entry.missing = entry.milestone.check(scan, context)
+    entry.amount, entry.target, entry.missing, entry.info = entry.milestone.check(scan, context)
     entry.default = entry.target
     entry.unknown = entry.amount == nil or nil
     entry.done = entry.amount ~= nil and entry.amount >= entry.target
@@ -112,14 +112,17 @@ end
 
 -- Milestones (the rank) for a spec and a gear scan, or nil if the spec has no milestones.
 -- context: { talents = ns:GetTalentBonuses(unit) or nil, isPlayer, level,
---            attunements = { [id] = true/false } or nil (Systems/Attunements.lua) }
+--            attunements = { [id] = true/false } or nil (Systems/Attunements.lua),
+--            healerTalents = ns:GetHealerTalents(unit, class) or nil }
+-- (context.class is set to the spec's class here.)
 -- Returns:
 --   { stars, max, role, incomplete, talentsUnread,
 --     milestones = { { milestone, target, default, amount, done, unknown,
---                      parts = { gear, base, talents, game }, missing }, ... } }
+--                      parts = { gear, base, talents, game }, missing, info }, ... } }
 -- max: the number of milestones the role has. A milestone with check() has
--- missing (English labels) instead of parts. unknown: check() couldn't tell
--- for this player (another player's attunements): amount is nil, no star.
+-- missing (English labels) or info (its own details) instead of parts.
+-- unknown: check() couldn't tell for this player (another player's
+-- attunements): amount is nil, no star.
 -- amount, target and parts are in shown units (8 = 8% hit). amount is the
 -- game's own total for the player (parts.game), else base + gear + talents.
 -- incomplete: some talent descriptions weren't loaded yet, so amounts may be low.
@@ -129,6 +132,7 @@ function ns.GearRank(spec, scan, context)
     if #list == 0 then return nil end
     local totals = ns.GearStatTotals(scan)
     local talents = context.talents
+    context.class = spec.class
     local level = context.level or 60
     local rank = {
         stars = 0, max = #list, role = role, milestones = list,
@@ -202,6 +206,7 @@ function ns.MilestoneBreakdown(entry)
     if entry.unknown then
         return milestone.unknownText and L[milestone.unknownText] or nil
     end
+    if milestone.breakdown then return milestone.breakdown(entry, false) end
     if milestone.showMissing and entry.missing and #entry.missing > 0 then
         local labels = {}
         for i, label in ipairs(entry.missing) do labels[i] = L[label] end

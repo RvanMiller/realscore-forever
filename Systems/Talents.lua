@@ -206,11 +206,11 @@ local function TalentName(info, configID)
     return names[entryID]
 end
 
--- The talents in ns.TALENT_WEIGHTS that a unit has learned: { [name] = rank }
--- (empty if its class has none), or nil if its talents can't be read.
--- For anyone but the player, call while the inspect data is still there.
-function ns:GetWeightTalents(unit, class)
-    local wanted = class and ns.TALENT_WEIGHTS[class]
+-- The talents named in `wanted` ({ [English name] = anything }) that a unit
+-- has learned: { [name] = rank } (empty if wanted is nil), or nil if its
+-- talents can't be read. For anyone but the player, call while the inspect
+-- data is still there.
+local function NamedTalents(unit, wanted)
     local learned = {}
     if not wanted then return learned end
     local readable = ns:ForEachTalent(unit, function(info, rank, configID)
@@ -218,6 +218,17 @@ function ns:GetWeightTalents(unit, class)
         if name and wanted[name] then learned[name] = rank end
     end)
     return readable and learned or nil
+end
+
+-- The talents in ns.TALENT_WEIGHTS that a unit has learned (see NamedTalents).
+function ns:GetWeightTalents(unit, class)
+    return NamedTalents(unit, class and ns.TALENT_WEIGHTS[class])
+end
+
+-- The talents the Healing readiness milestone uses (ns.HEALER_TALENTS) that a
+-- unit has learned (see NamedTalents).
+function ns:GetHealerTalents(unit, class)
+    return NamedTalents(unit, class and ns.HEALER_TALENTS[class])
 end
 
 -- Every talent a unit has learned, for the inspect log (Systems/Log.lua):
