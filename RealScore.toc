@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: RealScore
 ## Notes: Rates character power from class/spec-weighted stats instead of item level.
+## IconTexture: Interface\TargetingFrame\UI-RaidTargetingIcon_1
 ## Version: @project-version@
 ## X-License: MIT
 ## X-Curse-Project-ID: 1851789
